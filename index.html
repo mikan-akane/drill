@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="地理ドリル">
+<meta name="theme-color" content="#f2f5f4">
+<title>地理ドリル</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+:root{--bg:#f2f5f4;--card:#fff;--fg:#1b2a29;--muted:#5a6c6a;--line:#d3dcda;--river:#1f6fd1;--sea:#1d63c4;--btn:#eaf0ef;
+  --f:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#101819;--card:#172224;--fg:#e5eeed;--muted:#93a8a5;--line:#2a3b3d;--river:#6fb4ff;--sea:#7cc0ff;--btn:#1f2d2f;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f);line-height:1.6;
+  padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+main{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:1.5rem;font-weight:900}
+.sub{margin:0;color:var(--muted);font-size:.85rem}
+a.game{display:grid;grid-template-columns:56px 1fr;gap:4px 14px;align-items:center;padding:16px;border:2px solid var(--line);border-radius:16px;background:var(--card);color:inherit;text-decoration:none}
+a.game:focus-visible,a.game:hover{border-color:var(--river)}
+a.game svg{grid-row:span 2;width:56px;height:56px}
+a.game b{font-size:1.2rem;font-weight:900}
+a.game span{font-size:.82rem;color:var(--muted)}
+.note{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:.85rem}
+.note h2{margin:0 0 6px;font-size:.95rem}
+.note ol,.note ul{margin:0;padding-left:1.3em}
+.note li{margin:2px 0}
+</style>
+</head>
+<body>
+<main>
+  <div><h1>地理ドリル</h1><p class="sub">あそびたいドリルをえらぼう</p></div>
+  <a class="game" href="kawa/">
+    <svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="14" fill="#dcebf7"/><path d="M8 12 C22 16 18 28 30 30 S40 44 50 46" fill="none" stroke="#1f6fd1" stroke-width="5" stroke-linecap="round"/></svg>
+    <b>川ドリル</b><span>日本の川の名前と特徴をおぼえよう</span>
+  </a>
+  <a class="game" href="umi/">
+    <svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="14" fill="#d9eaf3"/><path d="M6 30 q5.5 -6 11 0 t11 0 t11 0 t11 0 M6 40 q5.5 -6 11 0 t11 0 t11 0 t11 0" fill="none" stroke="#1d63c4" stroke-width="3.5" stroke-linecap="round"/><circle cx="40" cy="16" r="6" fill="#f0c030"/></svg>
+    <b>海ドリル</b><span>湾・海岸・漁港をおぼえよう</span>
+  </a>
+  <div class="note">
+    <h2>iPhone・iPadでつかうとき</h2>
+    <ol>
+      <li>Safariでこのページを開き、共有ボタン（□に↑）を押す</li>
+      <li>「ホーム画面に追加」を選ぶ</li>
+      <li>次からは、ホーム画面のアイコンから開く</li>
+    </ol>
+  </div>
+  <div class="note">
+    <h2>記録について</h2>
+    <ul>
+      <li>コインやコレクションは、この端末の中だけに保存されます</li>
+      <li>ホーム画面のアイコンと、Safariで直接開いたときでは、記録が別になります</li>
+      <li>念のため、各ドリルのメニューにある「復元コード」をメモに残しておくと安心です</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>
