@@ -1,0 +1,925 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>山ドリル</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+/* Layout: one narrow column like a workbook page. Header with score, progress and combo, one map card (sea-blue blank map zoomed to the river's region), four answer buttons for the river name and then four for its feature, a result sheet at the end. */
+:root{
+  --bg:#f2f5f4; --card:#ffffff; --fg:#1b2a29; --muted:#5a6c6a; --line:#d3dcda;
+  --sea:#d9eaf3; --land:#ece5da; --coast:#8b7f72; --river:#1f6fd1; --on-river:#ffffff; --bay:#1d63c4; --cst:#d0402b; --prt:#1f5fb8;
+  --ok:#17825a; --ok-bg:#dcf1e8; --ng:#c0392b; --ng-bg:#f9e0dc; --btn:#eaf0ef; --hot:#b8560a; --hot-bg:#fbe9d6;
+  --f-main:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101819; --card:#172224; --fg:#e5eeed; --muted:#93a8a5; --line:#2a3b3d;
+  --sea:#15272f; --land:#2c302e; --coast:#626b67; --river:#6fb4ff; --on-river:#0b1416; --bay:#2f7fe8; --cst:#ff7a66; --prt:#7cc0ff;
+  --ok:#5fd09b; --ok-bg:#1c3b30; --ng:#ff8c7a; --ng-bg:#432622; --btn:#1f2d2f; --hot:#ffb06b; --hot-bg:#40301d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101819; --card:#172224; --fg:#e5eeed; --muted:#93a8a5; --line:#2a3b3d;
+  --sea:#15272f; --land:#2c302e; --coast:#626b67; --river:#6fb4ff; --on-river:#0b1416; --bay:#2f7fe8; --cst:#ff7a66; --prt:#7cc0ff;
+  --ok:#5fd09b; --ok-bg:#1c3b30; --ng:#ff8c7a; --ng-bg:#432622; --btn:#1f2d2f; --hot:#ffb06b; --hot-bg:#40301d; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-main);font-size:16px;line-height:1.5;margin:0;
+  padding-block:12px 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+section{display:flex;flex-direction:column;gap:10px;min-width:0}
+h1{font-size:1.15rem;font-weight:900;margin:0;text-wrap:balance}
+.sub{margin:2px 0 0;color:var(--muted);font-size:.78rem}
+.right{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.score{font-variant-numeric:tabular-nums;font-weight:900;font-size:1.25rem;white-space:nowrap;line-height:1.1}
+.score small{font-size:.8rem;font-weight:700;margin-left:2px;color:var(--muted)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:22px}
+.prog{font-variant-numeric:tabular-nums;font-weight:700;color:var(--muted)}
+.combo{font-weight:900;font-size:.9rem;padding:3px 12px;border-radius:999px;background:var(--hot-bg);color:var(--hot);font-variant-numeric:tabular-nums}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;min-width:0}
+#map{display:block;width:auto;max-width:100%;height:35vh;height:min(35dvh,380px);border-radius:8px;--z:1;margin:0 auto}
+.sea{fill:var(--sea)}
+.land{fill:var(--land);stroke:var(--coast);stroke-width:calc(.18px*var(--z));stroke-linejoin:round}
+.lake{fill:var(--sea);stroke:var(--sea);stroke-width:calc(.18px*var(--z))}
+.riv{fill:none;stroke:var(--river);stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.coin .ci{width:1.45em;height:1.45em;vertical-align:-.4em}
+.ci{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.22em}
+.tr{display:inline-block;width:1.5em;height:1.5em;vertical-align:-.3em;margin-right:.3em}
+.tsum{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.78rem;font-weight:700;color:var(--muted);margin:0 0 8px}
+.tsum .tr{width:1.2em;height:1.2em;margin-right:.15em}
+.coin{font-weight:700;font-size:.85rem;white-space:nowrap}.coin b{font-size:1.1rem;color:var(--hot);font-variant-numeric:tabular-nums}
+.cmap{display:block;width:100%;height:auto;border-radius:8px;--z:1}
+.zk{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;padding:4px}
+.zc{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border:2px solid var(--line);border-radius:10px;background:var(--btn);cursor:pointer;font-weight:700;font-size:.78rem;min-height:44px}
+.zc svg{width:100%;height:auto;max-width:76px}
+.zc.lock svg *{fill:#8e9a98!important;stroke:#8e9a98!important}.zc.lock svg{opacity:.45}.zc.lock span{color:var(--muted)}
+.zc.sel{border-color:var(--hot)}
+.mkg{cursor:pointer;outline:none}.mkg:focus-visible circle.hit{stroke:var(--river);stroke-width:1.5}
+.mkg circle.hit{fill:transparent}
+.mkg.lock svg *{fill:#8e9a98!important;stroke:none!important}.mkg.lock svg{opacity:.55}
+.mkg.sel circle.ring{stroke:var(--hot);stroke-width:2;fill:none}.mkg circle.ring{fill:none;stroke:none}
+.det{padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:6px 4px 4px;min-height:5.2em}
+.det h3{margin:0;font-size:1.05rem}.det p{margin:2px 0 6px;font-size:.85rem;color:var(--muted)}
+.det button{min-height:44px;width:100%;border:0;border-radius:10px;background:var(--river);color:var(--on-river);font:inherit;font-weight:900;cursor:pointer}
+.det button:disabled{opacity:.4;cursor:default}
+.cbar{display:flex;justify-content:space-between;align-items:baseline;padding:4px 8px}
+.alist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.alist li{display:grid;grid-template-columns:auto 1fr auto;gap:0 10px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px}
+.alist li .tr{width:2.2rem;height:2.2rem;margin:0}.alist li div{min-width:0}.alist li small{display:block;color:var(--muted);font-size:.75rem}.alist li span{font-weight:900;font-size:.8rem;color:var(--muted)}
+.alist li.on{border-color:var(--ok);background:var(--ok-bg)}.alist li.on span{color:var(--ok)}
+.alist li.off b{color:var(--muted)}
+.riv.oth{opacity:.13;stroke-width:calc(0.55px*var(--z))!important}
+.riv.on{opacity:1}
+.choice .nm{font-size:1rem;font-weight:900}
+[hidden]{display:none!important}
+.mk{opacity:0}.mk.on{opacity:1}.bay{fill:url(#wv);stroke:var(--bay);stroke-width:calc(1.4px*var(--z));stroke-linejoin:round}@media (prefers-reduced-motion:no-preference){.mk.on{animation:blink 1.1s ease-in-out 3}}@keyframes blink{50%{opacity:.35}}.cst{fill:none;stroke:var(--cst);stroke-width:calc(2.2px*var(--z));stroke-linecap:round;stroke-linejoin:round}.prt{fill:var(--prt);stroke:var(--card);stroke-width:calc(.6px*var(--z))}
+.lab{font-family:var(--f-main);font-weight:900;font-size:calc(4.2px*var(--z));fill:var(--fg);stroke:var(--land);stroke-width:calc(1px*var(--z));paint-order:stroke;opacity:0}
+.lab.on{opacity:1}
+.q{margin:0 0 5px;font-weight:700;font-size:.9rem}
+.choices{display:grid;gap:6px}
+button{font:inherit;color:var(--fg)}
+.choice{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:40px;padding:5px 12px;
+  border:2px solid var(--line);border-radius:10px;background:var(--btn);cursor:pointer;text-align:left}
+.choice:focus-visible,.next:focus-visible,.again:focus-visible{outline:3px solid var(--river);outline-offset:2px}
+.choice ruby{font-size:1rem;font-weight:900}
+.choice rt{font-size:.5rem;font-weight:500;color:var(--muted)}
+.ft ruby{font-size:inherit;font-weight:inherit;ruby-align:center}
+.ft rt{font-size:.5rem;font-weight:500;color:var(--muted)}
+#quiz.feat #map{height:min(19dvh,190px);height:19vh;height:min(19dvh,190px)}
+.choice .ft{line-height:1.75;font-size:.8rem;font-weight:700;line-height:1.35;min-width:0}
+.choice kbd{font:inherit;font-size:.8rem;color:var(--muted);flex:none}
+.choice.ok{border-color:var(--ok);background:var(--ok-bg)}
+.choice.ng{border-color:var(--ng);background:var(--ng-bg)}
+.choice[disabled]{cursor:default}
+.choice.gone{opacity:.28;filter:grayscale(1);text-decoration:line-through}
+.tm{display:flex;align-items:center;gap:8px;margin:2px 0}
+.tbar{flex:1;height:6px;border-radius:3px;background:var(--btn);overflow:hidden}
+.tbar i{display:block;height:100%;width:100%;background:var(--river)}
+.trate{font-size:.75rem;font-weight:900;min-width:5.4em;text-align:right;font-variant-numeric:tabular-nums}
+.trate.r1{color:var(--hot)}.trate.r2{color:var(--ng)}
+.fb{min-height:1.3em;margin:0;font-weight:700;font-size:.9rem}
+.fb.ok{color:var(--ok)} .fb.ng{color:var(--ng)}
+.next,.again{width:100%;min-height:44px;border:0;border-radius:10px;background:var(--river);color:var(--on-river);font-weight:900;font-size:1rem;cursor:pointer}
+@media (hover:none){.choice kbd{display:none}}
+.result{display:flex;flex-direction:column;gap:14px;padding:18px 16px}
+.big{font-size:2.6rem;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}
+.big small{font-size:1rem;color:var(--muted);margin-left:4px}
+.best{margin:0;font-weight:700}
+.best.hot{color:var(--hot)}
+dl.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0}
+dl.stats div{background:var(--btn);border-radius:10px;padding:8px 10px;min-width:0}
+dl.stats dt{font-size:.72rem;color:var(--muted)}
+dl.stats dd{margin:0;font-weight:900;font-size:1.15rem;font-variant-numeric:tabular-nums}
+.miss h2{font-size:1rem;margin:0 0 6px}
+.miss ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.miss li{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:.9rem}
+.miss li b{display:block;font-size:1.05rem}
+.tools{display:flex;justify-content:flex-end;gap:8px}
+.tool{font-size:.72rem;font-weight:700;padding:3px 10px;min-height:28px;border-radius:999px;border:2px solid var(--line);background:var(--btn);cursor:pointer}
+.tool[aria-pressed="true"]{border-color:var(--river);color:var(--river)}
+.tool:focus-visible{outline:3px solid var(--river);outline-offset:2px}
+.kicker{margin:0;font-weight:900;color:var(--muted)}
+.rank h2{font-size:1rem;margin:0 0 6px}
+.rank ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.rank li{display:grid;grid-template-columns:2.6em 1fr auto;gap:8px;align-items:baseline;padding:7px 12px;border:1px solid var(--line);border-radius:10px;font-variant-numeric:tabular-nums}
+.rank li b{font-size:1.05rem}
+.rank li span{color:var(--muted);font-size:.8rem}
+.rank li.empty{color:var(--muted)}
+.rank li.me{border-color:var(--hot);background:var(--hot-bg);color:var(--hot)}
+.rank li.me span{color:var(--hot)}
+.lv{display:flex;flex-direction:column;gap:10px;padding:16px}
+.lvb{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;text-align:left;width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:var(--btn);color:inherit;font:inherit;cursor:pointer;min-height:64px}
+.lvb:not(:disabled){border-color:var(--river)}
+.lvb:disabled{opacity:.55;cursor:default}
+.lvb:focus-visible{outline:3px solid var(--river);outline-offset:2px}
+.lvb .n{grid-row:span 2;font-size:1.5rem;font-weight:900}
+.lvb .t{font-weight:900;font-size:1.1rem}
+.lvb .d{grid-column:2/4;font-size:.8rem;color:var(--muted)}
+.lvb .b{font-size:.8rem;font-weight:700;color:var(--river);font-variant-numeric:tabular-nums}
+.lvh{margin:0;font-weight:900}
+.quit{margin-left:auto}
+.note{color:var(--muted);font-size:.78rem;margin:0}
+@media (prefers-reduced-motion:no-preference){.riv,.lab{transition:opacity .25s}}
+
+/* ---- mountain drill additions ---- */
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--river:#2e7d4f;--on-river:#ffffff;--mt:#b5562b;--got:#b5562b;--flag1:#7d8b97;--flag2:#e0a815}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--river:#6fd19a;--on-river:#0b1416;--mt:#ff9a6b;--got:#ff9a6b}}
+.rng{fill:none;stroke:var(--mt);stroke-linecap:round;stroke-linejoin:round;stroke-width:calc(2.4px*var(--z));opacity:0}
+.rng.oth{opacity:.22;stroke:var(--coast);stroke-width:calc(1.3px*var(--z))}
+.rng.on{opacity:1;stroke:var(--mt);stroke-width:calc(2.4px*var(--z))}
+.pk{fill:var(--mt);stroke:var(--card);stroke-width:calc(.35px*var(--z));opacity:0}
+.pk.oth{opacity:.35;fill:var(--coast)}
+.pk.on{opacity:1;fill:var(--mt)}
+@media (prefers-reduced-motion:no-preference){.rng.on,.pk.on{animation:blink 1.1s ease-in-out 3}}
+.cmap .rng{opacity:.25;stroke:var(--coast);stroke-width:calc(1.4px*var(--z))}
+.cmap .rng.got{opacity:1;stroke:var(--got);stroke-width:calc(2px*var(--z))}
+.cmap .pk{opacity:.4;fill:var(--coast)}
+.cmap .pk.got{opacity:1;fill:var(--got)}
+.cmap .rng.hide,.cmap .pk.hide{display:none}
+.hk{display:block}
+.menuTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.menuTop svg{width:54px;height:71px;flex:none}
+.seg{display:flex;gap:6px;justify-content:center;margin:4px 0 8px}
+.seg button{min-height:36px;padding:4px 16px;border-radius:999px;border:2px solid var(--line);background:var(--btn);font-weight:900;cursor:pointer}
+.seg button[aria-pressed="true"]{border-color:var(--river);color:var(--river)}
+.rlist{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.rlist li{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;font-size:.85rem;font-weight:700}
+.rlist li span{color:var(--muted);font-variant-numeric:tabular-nums}
+.rlist li.done{border-color:var(--ok);background:var(--ok-bg)}
+.rlist li.done span{color:var(--ok)}
+.rlist li.none{opacity:.5}
+.dress{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:start}
+.dress .big svg{width:120px;height:158px}
+.slot h3{margin:6px 0 4px;font-size:.85rem;color:var(--muted)}
+.slot:first-child h3{margin-top:0}
+.it{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:40px;padding:5px 10px;margin:0 0 6px;border:2px solid var(--line);border-radius:10px;background:var(--btn);cursor:pointer;text-align:left;font-weight:700;font-size:.85rem}
+.it small{font-weight:700;color:var(--muted);white-space:nowrap}
+.it.on{border-color:var(--river)}
+.it.on small{color:var(--river)}
+.it:disabled{opacity:.5;cursor:default}
+.conq{margin:0;font-weight:900;color:var(--ok)}
+@media (max-width:380px){.dress{grid-template-columns:90px 1fr}.dress .big svg{width:90px;height:118px}}
+</style></head><body>
+<main>
+  <div class="top">
+    <div><h1>山ドリル　山脈・山地・山</h1><p class="sub" id="sub">白地図の太線は、どこ？</p></div>
+    <div class="right">
+      <div class="score" aria-live="polite"><span id="score">0</span><small>点</small></div>
+      <div class="tools">
+        <button class="tool" id="bgmBtn" type="button" aria-pressed="true">BGM</button>
+        <button class="tool" id="sfxBtn" type="button" aria-pressed="true">効果音</button>
+      </div>
+    </div>
+  </div>
+  <section id="menu" hidden>
+    <div class="card lv">
+      <div class="menuTop"><p class="lvh">レベルをえらぼう<br><span class="coin"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#f0c030" stroke="#a87008" stroke-width="1.5"/><circle cx="12" cy="12" r="8" fill="none" stroke="#c98f12" stroke-width="1"/><path d="M8 8.5v7M12 7v10M16 8.5v7" stroke="#a87008" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg> <b id="coinN">0</b></span></p><span id="menuHiker"></span></div>
+      <button class="lvb" id="lv1" type="button"><span class="n">★</span><span class="t">初級</span><span class="b" id="lv1b"></span><span class="d">山脈・山地・高地 23・5問・名前をえらぶ</span></button>
+      <button class="lvb" id="lv2" type="button"><span class="n">★★★</span><span class="t">上級</span><span class="b" id="lv2b"></span><span class="d">山脈・山地・高地・山 40・5問・名前をえらぶ・得点2倍</span></button>
+      <button class="lvb" id="goConq" type="button"><span class="n">⚑</span><span class="t">制覇マップ</span><span class="b" id="conqN"></span><span class="d">地方のぜんぶに正解すると、旗が立つ</span></button>
+      <button class="lvb" id="goDress" type="button"><span class="n">♣</span><span class="t">登山装備</span><span class="b" id="dressN"></span><span class="d">コインで装備を買って、着がえる</span></button>
+      <button class="lvb" id="goAch" type="button"><span class="n">★</span><span class="t">実績</span><span class="b" id="achN"></span><span class="d">達成した実績を見る</span></button>
+      <button class="tool" id="clr" type="button" style="align-self:center;margin-top:4px">ハイスコアをクリア</button>
+    </div>
+  </section>
+  <section id="conqS" hidden>
+    <div class="card" style="padding:10px">
+      <div class="cbar" style="padding:0 0 4px"><b>制覇マップ</b><span class="coin" id="conqSum"></span></div>
+      <div class="seg"><button type="button" id="cq1" aria-pressed="true">初級</button><button type="button" id="cq2" aria-pressed="false">上級</button></div>
+      <div id="cmapbox"></div>
+      <ul class="rlist" id="rlist"></ul>
+    </div>
+    <button class="tool" id="cBack" type="button" style="align-self:center">メニューへ</button>
+  </section>
+  <section id="dressS" hidden>
+    <div class="card" style="padding:12px">
+      <div class="cbar" style="padding:0 0 8px"><b>登山装備</b><span class="coin"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#f0c030" stroke="#a87008" stroke-width="1.5"/><circle cx="12" cy="12" r="8" fill="none" stroke="#c98f12" stroke-width="1"/><path d="M8 8.5v7M12 7v10M16 8.5v7" stroke="#a87008" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg> <b id="dN">0</b></span></div>
+      <div class="dress"><div class="big" id="bigHiker"></div><div id="items"></div></div>
+      <p class="note" style="margin-top:6px"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#f0c030" stroke="#a87008" stroke-width="1.5"/><circle cx="12" cy="12" r="8" fill="none" stroke="#c98f12" stroke-width="1"/><path d="M8 8.5v7M12 7v10M16 8.5v7" stroke="#a87008" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg> は正解するとたまるよ（初級2・上級3）。買った装備は、タップでつけたりはずしたりできるよ。</p>
+    </div>
+    <button class="tool" id="dBack" type="button" style="align-self:center">メニューへ</button>
+  </section>
+  <section id="achv" hidden>
+    <div class="card" style="padding:12px"><div class="cbar" style="padding:0 0 8px"><b>実績</b><span class="coin" id="aSum"></span></div><div class="tsum" id="tsum"></div><ul class="alist" id="aList"></ul></div>
+    <button class="tool" id="aBack" type="button" style="align-self:center">メニューへ</button>
+  </section>
+  <section id="quiz" hidden>
+    <div class="bar"><span class="prog" id="prog">1 / 5</span><span class="combo" id="combo" hidden></span><button class="tool quit" id="quit" type="button">メニュー</button></div>
+    <div class="tm"><div class="tbar"><i id="tfill"></i></div><span class="trate" id="trate">得点 ×1</span></div>
+    <div class="card"><svg id="map" viewBox="50 128 525 540" role="img" aria-label="日本の白地図。山脈・山地の太線か、山の印が1つだけ目立って描かれている"><rect class="sea" x="-100" y="-100" width="1000" height="1200"/><path class="land" d="M239.0 497.5 L235.8 498.3 L235.4 497.1 L233.6 495.4 L234.1 494.2 L234.0 492.8 L234.4 492.8 L234.4 493.3 L236.0 493.2 L237.4 491.7 L238.5 491.8 L239.6 491.2 L240.3 490.1 L243.7 489.3 L244.3 488.8 L246.8 492.0 L246.7 493.2 L246.2 492.7 L245.7 492.9 L245.0 494.7 L243.5 496.4 L243.6 497.6 L244.0 497.5 L243.9 496.9 L244.5 495.9 L245.3 495.5 L245.2 496.5 L245.9 496.9 L245.3 497.2 L245.1 496.8 L245.1 497.8 L246.4 498.6 L247.0 498.7 L247.4 498.3 L247.6 498.6 L247.2 501.0 L248.1 500.1 L248.1 499.5 L249.0 499.6 L248.8 500.1 L249.6 500.1 L249.5 498.7 L249.1 499.2 L248.0 499.1 L247.9 497.3 L248.1 497.6 L248.9 497.0 L250.4 496.9 L250.6 496.0 L251.4 495.5 L251.1 496.9 L252.1 497.3 L251.3 497.6 L251.0 498.5 L251.8 499.2 L251.4 500.6 L252.5 502.2 L253.3 502.4 L253.5 503.9 L256.8 504.5 L258.5 505.4 L259.0 505.0 L260.5 505.1 L260.4 505.5 L260.8 505.7 L262.4 508.1 L263.2 507.9 L262.4 510.1 L263.2 512.7 L262.7 516.1 L262.1 516.6 L262.6 517.5 L262.2 517.8 L262.7 518.2 L262.5 518.6 L263.1 518.7 L264.0 520.3 L263.7 522.3 L264.6 523.1 L265.8 522.4 L266.0 523.9 L266.5 523.9 L266.8 524.4 L267.8 524.3 L267.8 524.9 L268.5 525.2 L268.0 525.9 L268.6 526.7 L268.5 527.5 L269.3 528.2 L268.5 529.4 L267.3 529.0 L267.0 528.1 L265.5 528.0 L265.5 527.4 L264.5 529.2 L263.3 529.2 L260.5 528.3 L259.7 526.4 L260.2 525.4 L258.7 523.8 L258.1 521.9 L256.8 520.5 L255.9 520.7 L256.2 519.1 L255.1 519.0 L255.2 519.6 L254.6 520.3 L255.3 520.3 L255.3 520.8 L254.2 521.1 L253.3 520.0 L252.4 519.8 L252.5 518.2 L249.5 517.4 L249.0 515.8 L250.0 514.5 L249.6 514.2 L249.6 513.0 L248.2 512.7 L248.1 512.2 L246.4 512.3 L246.6 511.4 L246.2 511.1 L245.0 511.0 L244.2 511.6 L243.6 511.2 L243.9 510.0 L242.7 509.1 L242.7 507.9 L241.3 507.6 L240.1 508.6 L239.8 507.6 L238.4 507.4 L238.1 506.6 L235.8 505.5 L236.1 502.2 L236.8 502.1 L237.7 503.0 L238.9 502.2 L239.4 502.3 L239.0 497.5Z M94.5 568.0 L97.8 567.9 L98.5 568.3 L99.2 567.8 L100.6 568.3 L101.5 568.0 L103.8 569.8 L105.0 570.0 L105.5 570.7 L105.4 571.3 L106.2 571.1 L106.4 570.5 L107.9 569.5 L109.1 569.8 L109.1 573.3 L108.4 573.3 L108.0 573.9 L107.5 573.7 L107.7 574.4 L106.8 574.8 L107.2 575.3 L106.6 576.1 L106.1 575.1 L105.7 576.5 L105.0 576.2 L104.8 576.9 L104.4 576.8 L104.6 577.7 L103.5 578.3 L104.0 580.6 L102.0 580.3 L100.7 578.2 L100.8 578.6 L99.9 578.3 L100.3 578.7 L100.1 579.5 L98.0 581.4 L97.2 580.9 L97.4 581.5 L96.9 581.8 L97.7 582.1 L100.2 587.1 L96.2 586.4 L94.4 584.6 L94.0 584.7 L93.5 583.6 L91.4 581.9 L91.5 581.3 L92.3 581.0 L91.9 579.2 L90.3 579.5 L88.9 578.8 L88.0 577.7 L88.0 576.6 L86.5 574.4 L87.4 572.5 L88.7 574.6 L89.2 574.4 L88.5 573.6 L89.1 573.0 L88.4 572.7 L89.0 572.7 L89.6 570.1 L88.3 569.9 L88.5 569.6 L87.1 568.3 L87.7 568.2 L87.4 567.7 L87.7 567.2 L88.7 568.1 L88.6 568.8 L89.3 568.4 L89.0 567.6 L88.5 567.6 L88.8 567.5 L88.3 566.0 L89.2 566.5 L88.7 565.9 L89.2 566.0 L88.8 564.7 L89.7 565.4 L89.7 566.1 L90.3 564.9 L90.9 565.2 L91.2 564.9 L91.3 565.4 L92.1 565.7 L92.4 566.5 L91.5 567.6 L92.1 568.0 L92.3 567.4 L92.4 568.5 L94.0 568.9 L94.6 568.6 L94.5 568.0Z M126.0 579.9 L127.5 581.5 L127.9 583.7 L129.1 584.8 L129.5 586.4 L130.6 587.8 L130.1 588.4 L130.4 590.9 L132.6 593.1 L130.8 593.3 L129.9 594.9 L129.9 596.3 L128.4 597.5 L128.3 598.9 L127.3 598.7 L126.6 599.9 L126.4 602.1 L124.7 601.9 L124.4 603.0 L123.7 603.4 L124.0 604.3 L123.6 604.5 L123.5 605.3 L123.9 607.3 L124.6 608.5 L125.3 608.6 L125.5 610.4 L126.6 611.5 L125.7 613.2 L124.9 613.0 L124.7 614.3 L126.4 616.2 L126.7 617.8 L125.2 617.9 L123.9 617.1 L122.7 619.0 L121.6 619.2 L120.7 618.5 L119.4 619.7 L116.5 619.7 L114.8 619.3 L113.3 617.6 L112.5 617.3 L111.9 616.2 L111.6 616.2 L111.3 617.3 L110.1 617.5 L110.1 617.9 L108.2 617.8 L108.1 618.5 L106.9 618.7 L106.0 618.3 L104.8 616.1 L105.4 616.3 L105.1 615.3 L106.0 614.1 L107.1 614.1 L106.6 613.6 L107.3 612.2 L107.8 612.7 L107.8 612.0 L108.1 612.3 L108.5 611.9 L108.0 611.8 L107.8 610.8 L108.2 610.8 L108.3 610.2 L109.0 609.7 L108.5 609.4 L110.9 607.0 L110.7 605.5 L110.1 605.4 L109.9 604.7 L110.6 604.4 L110.3 604.1 L110.8 604.2 L109.8 603.3 L110.4 603.1 L111.6 601.4 L112.5 600.8 L112.0 600.3 L112.7 600.1 L113.1 600.5 L113.2 599.8 L113.0 599.4 L111.3 600.0 L109.8 599.9 L107.4 600.5 L107.4 599.5 L111.7 596.7 L111.6 595.5 L111.1 594.8 L111.8 593.8 L110.7 592.4 L110.9 591.9 L109.1 591.5 L109.1 590.4 L107.3 589.6 L107.2 588.9 L106.7 589.1 L106.3 586.0 L105.8 585.8 L108.5 585.9 L108.8 585.5 L108.2 584.0 L110.2 582.8 L110.0 582.2 L110.6 581.8 L112.9 582.1 L113.4 579.8 L113.8 580.6 L114.9 580.5 L118.3 583.0 L119.5 583.2 L119.9 584.1 L121.4 584.6 L122.0 585.6 L122.6 585.7 L123.2 585.0 L123.5 583.4 L122.2 581.3 L122.6 579.8 L123.2 580.0 L124.5 579.4 L126.0 579.9Z M106.4 602.7 L105.8 602.4 L106.2 601.6 L105.5 601.0 L106.0 600.1 L106.4 600.5 L106.2 600.0 L106.9 599.8 L107.3 600.2 L107.2 600.6 L106.9 600.9 L107.4 601.2 L106.9 601.8 L107.3 602.4 L106.4 602.7Z M104.5 607.8 L104.3 607.2 L103.7 608.0 L101.8 607.5 L101.5 608.3 L101.0 608.4 L101.3 607.6 L100.3 606.7 L99.8 608.2 L100.5 608.1 L100.7 609.1 L100.1 610.6 L99.2 611.1 L99.3 610.0 L98.8 610.1 L98.3 611.5 L99.0 611.4 L98.9 611.8 L98.4 612.1 L98.2 611.8 L97.4 613.1 L96.9 613.0 L97.2 613.7 L96.9 614.1 L96.6 613.5 L96.5 614.6 L95.6 615.1 L95.1 614.5 L95.0 615.4 L94.6 614.9 L94.3 615.3 L94.0 615.1 L94.2 614.3 L94.6 614.2 L94.5 613.5 L93.9 613.4 L94.2 613.0 L93.3 613.3 L94.6 611.3 L94.9 611.3 L95.3 612.2 L95.0 611.3 L95.7 611.2 L96.0 612.2 L96.3 611.4 L95.4 610.8 L95.1 611.2 L94.9 610.7 L94.1 611.0 L93.4 609.3 L95.4 604.3 L94.6 602.6 L95.1 602.6 L95.3 603.5 L97.5 602.2 L99.4 602.3 L100.2 605.1 L99.9 606.0 L102.5 604.8 L103.3 603.6 L105.2 603.4 L105.5 604.4 L106.3 603.5 L106.6 603.8 L107.5 603.3 L106.0 606.8 L106.4 606.9 L105.9 607.1 L105.9 608.2 L104.5 608.9 L104.5 607.8Z M219.1 532.7 L220.1 532.8 L219.5 533.3 L219.9 533.9 L219.4 537.5 L218.8 536.6 L217.6 536.9 L217.9 536.4 L218.7 536.5 L218.6 535.9 L218.1 535.7 L217.3 536.1 L216.7 537.9 L216.2 537.9 L216.4 537.2 L216.1 537.1 L216.5 536.5 L216.1 535.6 L215.8 535.9 L215.1 535.4 L213.9 536.3 L213.6 535.9 L214.0 535.1 L214.7 535.3 L214.0 534.6 L214.3 533.9 L214.9 534.3 L216.4 533.8 L217.1 533.0 L218.3 533.2 L219.1 532.7Z M213.6 547.7 L213.7 548.4 L213.3 548.9 L211.2 548.8 L210.5 550.0 L209.7 550.4 L208.9 550.4 L207.7 548.8 L206.9 549.3 L204.9 549.3 L204.4 550.2 L203.3 550.0 L201.3 552.2 L200.4 552.3 L199.8 551.6 L198.2 551.3 L199.1 549.8 L199.4 545.5 L196.8 542.8 L198.3 543.4 L198.6 544.0 L199.5 544.1 L200.1 543.6 L200.1 544.5 L201.9 543.1 L201.8 542.5 L202.0 542.8 L202.2 542.3 L203.0 542.2 L202.6 541.7 L203.1 542.2 L203.2 541.4 L203.5 542.0 L203.4 541.5 L204.6 541.0 L204.3 539.9 L204.9 539.6 L204.6 540.3 L205.4 539.7 L204.7 540.9 L205.8 540.6 L206.5 539.9 L206.5 538.8 L207.2 539.1 L207.4 538.6 L209.6 540.1 L211.3 540.3 L211.6 539.8 L211.6 540.4 L211.8 539.8 L211.9 540.4 L212.2 539.0 L213.1 539.9 L213.0 538.7 L213.4 538.5 L214.3 539.1 L214.1 540.6 L214.4 541.3 L215.1 541.1 L214.9 540.3 L215.8 540.4 L215.6 539.7 L216.4 540.9 L217.0 540.6 L217.4 541.1 L216.8 542.0 L217.0 542.7 L218.6 543.2 L219.6 544.2 L220.3 544.3 L220.6 543.9 L221.1 544.2 L221.6 545.3 L222.5 546.0 L222.3 547.4 L221.7 547.8 L220.2 546.7 L218.4 547.2 L217.3 546.7 L214.8 546.8 L213.6 547.7Z M295.3 504.3 L296.2 504.0 L295.8 504.7 L297.8 506.2 L297.8 507.3 L298.5 507.4 L298.9 509.0 L299.5 508.7 L301.3 509.4 L302.0 510.5 L303.0 510.5 L304.5 509.3 L305.5 509.3 L306.6 510.0 L306.6 510.6 L307.7 510.5 L307.9 511.3 L308.7 511.3 L309.1 512.0 L311.7 509.8 L313.1 509.7 L312.5 511.0 L313.5 513.0 L315.4 512.7 L315.7 512.0 L316.5 511.8 L318.7 512.4 L319.2 513.1 L321.0 512.8 L320.0 513.9 L320.8 515.0 L320.1 515.8 L319.7 515.7 L320.0 516.7 L319.4 516.9 L319.3 517.8 L317.6 519.2 L317.2 520.4 L317.4 521.6 L316.1 522.5 L315.5 524.4 L314.2 525.1 L313.9 525.9 L312.9 525.8 L311.5 526.5 L311.1 527.2 L311.2 528.2 L310.7 529.4 L311.1 532.3 L306.9 533.1 L301.2 535.0 L297.5 535.3 L299.1 532.3 L300.1 533.0 L300.0 533.4 L300.4 533.3 L301.0 533.0 L300.8 532.6 L303.5 531.9 L304.1 530.9 L304.5 531.3 L304.5 530.5 L305.2 530.0 L305.7 530.1 L305.7 531.4 L305.2 531.9 L305.9 532.0 L306.4 531.1 L306.0 531.1 L305.9 530.2 L307.2 530.2 L306.2 530.0 L306.3 527.8 L305.7 527.2 L304.9 527.1 L304.2 527.2 L303.1 526.5 L303.0 527.2 L302.5 527.0 L302.0 528.6 L301.8 527.7 L297.7 528.0 L296.7 526.5 L295.3 526.1 L296.3 523.6 L296.2 521.2 L295.7 524.2 L295.2 524.0 L295.0 524.8 L294.7 524.6 L295.0 525.0 L294.4 528.1 L295.8 529.5 L296.1 530.9 L293.6 529.8 L292.2 528.2 L292.9 525.6 L292.0 523.8 L291.9 524.1 L291.6 523.8 L291.5 520.7 L292.4 519.4 L292.2 519.2 L292.9 519.2 L292.4 518.9 L292.8 517.2 L293.6 516.5 L292.8 516.1 L292.2 518.2 L292.3 516.6 L291.6 516.4 L291.4 517.1 L291.7 517.1 L292.0 518.4 L291.2 518.5 L291.3 517.6 L290.7 517.5 L290.9 518.4 L290.3 518.2 L290.7 518.9 L290.0 518.6 L289.3 516.3 L287.0 514.3 L287.1 510.4 L289.7 505.8 L291.6 506.3 L294.1 505.6 L295.3 504.9 L295.3 504.3Z M381.6 443.5 L386.8 445.5 L388.5 447.1 L388.8 448.6 L390.1 448.6 L390.3 450.9 L390.0 451.4 L390.6 452.0 L390.2 452.5 L390.8 456.1 L390.5 458.3 L391.6 460.2 L389.9 460.6 L389.5 461.1 L390.2 462.5 L390.8 467.4 L390.0 467.9 L388.7 471.7 L387.1 471.1 L386.3 471.8 L385.2 471.4 L385.3 471.9 L384.6 472.4 L383.0 472.6 L382.5 472.2 L382.3 473.2 L380.8 473.7 L380.7 475.0 L379.9 474.7 L379.8 474.2 L379.0 474.6 L378.2 477.2 L375.5 478.5 L375.2 478.1 L374.3 478.5 L373.7 478.2 L373.1 476.9 L372.6 476.4 L373.0 476.0 L372.4 475.7 L370.6 475.9 L369.6 475.2 L367.8 475.6 L366.3 473.9 L366.4 473.1 L364.7 471.3 L366.0 468.6 L366.8 468.4 L366.4 466.8 L366.9 465.9 L366.8 465.3 L367.4 465.2 L368.1 464.1 L367.6 463.2 L365.6 463.3 L363.5 462.0 L363.7 459.9 L364.7 457.9 L364.2 457.6 L364.2 456.9 L365.7 454.9 L364.0 453.9 L364.2 453.0 L365.7 451.3 L366.3 451.4 L367.1 449.7 L369.3 449.4 L370.7 448.2 L371.5 448.3 L372.0 447.6 L373.1 447.4 L373.3 446.7 L375.6 446.3 L376.3 445.6 L377.6 445.9 L377.4 444.7 L378.9 443.7 L381.6 443.5Z M336.0 485.4 L338.1 486.2 L338.5 488.1 L339.0 488.3 L339.6 488.3 L340.1 487.4 L342.1 487.8 L342.5 487.6 L343.1 488.0 L343.1 489.3 L345.0 489.5 L345.5 488.4 L346.5 488.1 L348.0 488.5 L349.0 489.9 L350.0 489.8 L351.4 490.9 L352.9 490.4 L353.6 491.3 L354.1 493.6 L355.3 495.5 L358.4 497.3 L358.1 498.0 L358.6 499.4 L358.5 501.4 L357.7 502.7 L357.2 503.2 L356.1 503.3 L355.5 504.3 L353.0 505.4 L352.4 507.1 L351.1 507.8 L350.5 507.5 L349.6 508.0 L345.5 508.5 L345.0 506.9 L343.4 507.1 L342.6 505.1 L341.9 505.5 L341.1 506.5 L341.3 509.3 L340.6 509.9 L341.3 514.1 L340.1 515.2 L337.4 513.9 L336.1 509.6 L335.3 509.1 L334.0 509.9 L333.2 509.4 L333.0 507.8 L332.4 507.2 L333.1 506.1 L332.7 504.3 L333.4 502.1 L332.2 497.5 L331.1 496.3 L330.7 494.7 L332.2 493.1 L330.8 491.7 L332.2 488.5 L333.6 489.4 L336.0 485.4Z M271.4 492.9 L272.4 492.7 L275.2 494.4 L275.5 495.9 L276.5 496.1 L276.4 498.6 L277.0 498.6 L277.2 499.1 L278.0 498.2 L278.8 499.4 L278.5 500.9 L279.4 501.7 L279.2 503.5 L280.2 504.6 L279.3 505.3 L279.5 506.2 L278.7 508.3 L278.9 509.5 L278.4 510.0 L279.5 510.9 L279.3 512.1 L280.6 512.9 L280.6 513.4 L280.1 514.2 L280.5 514.5 L280.3 516.6 L279.7 517.2 L279.6 519.8 L278.4 521.1 L278.2 522.5 L274.9 524.1 L272.8 522.9 L271.4 523.0 L270.8 522.3 L270.1 523.1 L271.3 523.8 L270.1 524.7 L270.2 525.6 L268.3 526.2 L268.0 525.9 L268.4 525.1 L267.8 524.9 L267.7 524.2 L266.8 524.4 L266.5 523.9 L266.0 523.9 L265.8 522.4 L264.6 523.1 L263.7 522.3 L264.0 520.3 L263.1 518.7 L262.5 518.6 L262.7 518.2 L262.2 517.8 L262.6 517.5 L262.1 516.6 L262.7 516.1 L263.2 512.7 L262.4 510.1 L263.2 507.9 L262.4 508.1 L261.7 506.6 L260.4 505.5 L261.1 504.0 L261.6 504.0 L261.8 503.0 L262.9 503.1 L263.2 503.7 L264.0 503.4 L264.7 502.4 L265.4 499.2 L266.6 500.5 L267.3 500.3 L267.9 498.9 L269.2 499.1 L269.5 498.6 L270.2 499.1 L270.4 497.1 L272.0 497.8 L272.2 496.7 L270.9 493.9 L271.4 492.9Z M343.7 469.4 L342.2 468.9 L340.5 469.6 L339.3 469.2 L339.2 469.6 L336.6 468.3 L336.4 466.3 L337.3 463.8 L337.3 462.3 L338.5 460.6 L340.1 460.4 L340.3 459.9 L339.7 459.0 L345.5 457.4 L345.9 456.5 L347.7 457.3 L348.8 456.3 L348.6 454.6 L349.6 454.9 L351.7 454.2 L351.5 452.3 L352.0 451.9 L353.1 452.1 L352.7 448.8 L355.1 448.6 L356.3 447.5 L356.5 446.0 L358.7 448.3 L359.0 449.6 L360.4 449.8 L360.8 450.9 L361.5 450.6 L365.2 451.8 L364.2 453.0 L364.0 453.9 L365.7 454.9 L364.2 456.9 L364.2 457.6 L364.7 457.9 L363.7 459.9 L363.5 462.0 L365.6 463.3 L367.7 463.4 L368.1 464.3 L366.8 465.3 L366.9 465.9 L366.3 467.0 L366.5 467.7 L366.8 468.4 L366.0 468.6 L365.2 470.1 L364.7 471.3 L364.9 471.9 L366.4 473.1 L366.3 473.9 L367.8 475.6 L369.6 475.2 L370.6 475.9 L373.0 476.0 L372.6 476.4 L373.8 478.0 L373.2 478.0 L373.2 478.6 L372.5 478.9 L371.4 478.0 L369.6 478.6 L367.6 478.6 L364.7 476.1 L363.7 477.0 L363.1 476.3 L361.3 476.3 L358.0 474.7 L356.1 477.9 L356.1 479.5 L355.5 479.6 L355.6 480.3 L354.4 480.1 L353.9 480.8 L353.1 480.4 L352.7 481.4 L350.4 482.0 L349.4 483.5 L347.2 483.5 L346.0 485.3 L343.6 483.6 L344.0 482.8 L343.5 481.3 L343.9 480.2 L343.6 479.7 L342.6 479.5 L341.9 478.3 L342.3 478.0 L342.9 478.6 L343.7 478.2 L342.5 474.3 L344.1 473.4 L343.7 469.4Z M424.8 377.8 L425.0 377.1 L425.6 377.0 L429.1 378.3 L429.6 379.4 L429.3 379.7 L430.5 382.2 L430.5 382.5 L430.0 382.3 L429.4 380.8 L428.4 381.6 L427.9 380.5 L427.5 380.6 L428.1 381.2 L427.8 382.6 L428.4 383.5 L426.1 384.9 L425.9 385.5 L426.8 387.0 L427.3 386.7 L427.3 388.6 L427.1 387.9 L426.2 387.6 L425.8 388.7 L425.2 388.5 L425.3 389.1 L423.9 389.1 L423.9 390.2 L426.4 390.5 L426.3 391.5 L424.4 392.7 L425.5 394.3 L426.5 393.8 L426.9 395.5 L426.3 396.0 L426.0 395.1 L424.7 394.7 L424.6 395.1 L424.9 394.9 L425.5 395.7 L425.5 396.4 L425.0 396.9 L426.0 397.4 L425.5 397.9 L424.1 397.7 L425.0 398.5 L424.9 399.4 L425.7 398.7 L426.1 399.5 L426.8 399.3 L426.6 399.9 L426.0 399.6 L425.2 400.1 L426.1 400.3 L426.7 401.5 L426.5 402.1 L427.0 402.7 L426.6 403.8 L426.1 403.8 L426.0 403.0 L425.6 403.2 L425.7 402.7 L424.9 402.2 L424.8 402.7 L424.3 402.3 L425.0 401.8 L424.6 401.0 L424.3 401.4 L424.2 400.9 L423.9 401.3 L423.3 401.1 L424.5 400.2 L423.8 400.1 L423.7 399.2 L423.2 399.4 L423.0 399.0 L422.0 399.7 L421.6 398.6 L419.1 398.6 L419.4 398.3 L418.9 398.2 L418.9 398.7 L415.8 400.1 L415.6 400.8 L415.9 401.0 L416.0 400.7 L416.5 401.8 L415.7 401.7 L415.5 401.3 L415.2 401.7 L415.0 401.0 L415.5 401.1 L415.2 400.5 L415.6 400.4 L415.0 400.3 L415.0 399.7 L414.2 399.3 L414.2 400.0 L413.3 399.5 L413.1 400.5 L412.3 400.8 L412.7 401.2 L411.9 401.6 L412.5 401.7 L412.2 402.1 L413.4 401.7 L413.7 402.7 L412.4 403.4 L412.0 403.0 L411.8 403.4 L411.2 403.3 L412.6 403.7 L411.9 403.7 L411.1 404.9 L409.6 408.5 L408.9 413.6 L409.4 417.2 L408.5 416.9 L407.3 417.3 L407.2 420.8 L404.9 420.3 L404.7 420.7 L405.7 421.5 L403.6 421.2 L402.3 419.9 L402.4 417.2 L400.5 416.7 L400.1 416.1 L399.5 416.4 L398.8 415.8 L398.7 416.2 L396.5 416.6 L395.9 415.8 L396.1 414.8 L394.8 414.5 L394.1 413.7 L393.5 413.9 L393.5 414.5 L392.5 414.5 L390.4 413.5 L390.6 412.3 L390.2 410.5 L393.0 410.6 L394.4 409.6 L394.5 408.4 L396.0 406.2 L395.7 402.9 L396.5 402.4 L396.7 401.2 L397.1 401.4 L397.4 401.0 L397.3 399.6 L398.8 398.4 L398.8 396.8 L400.0 396.2 L398.3 394.0 L398.5 393.5 L398.0 392.9 L398.7 391.9 L397.4 389.5 L397.7 388.9 L399.3 389.3 L399.9 387.4 L399.4 386.3 L400.5 384.6 L399.3 384.0 L398.8 382.1 L397.4 381.0 L397.5 380.0 L398.0 380.6 L399.5 379.9 L400.2 380.4 L403.3 377.8 L405.6 377.6 L407.3 378.9 L409.5 379.8 L410.4 381.1 L413.5 380.7 L414.8 381.1 L415.0 382.0 L414.3 382.7 L413.9 382.6 L413.9 383.1 L414.9 383.5 L415.1 384.6 L416.1 384.6 L417.7 386.0 L418.8 384.3 L419.7 384.5 L419.9 383.4 L422.3 384.3 L422.9 384.9 L422.8 385.5 L423.6 385.0 L423.3 384.0 L424.2 383.9 L423.9 383.0 L424.4 382.3 L423.9 381.6 L425.1 380.2 L424.8 377.8Z M331.8 497.3 L332.2 497.5 L333.4 502.1 L332.7 504.3 L333.1 506.1 L332.4 507.2 L333.0 507.8 L332.9 508.9 L334.0 509.9 L335.3 509.1 L336.1 509.6 L337.4 513.9 L338.6 514.8 L340.1 515.2 L341.3 514.1 L340.6 509.9 L341.3 509.3 L341.2 506.3 L342.6 505.1 L343.4 507.1 L345.0 506.9 L345.5 508.5 L349.6 508.0 L350.5 507.5 L351.1 507.8 L352.4 507.1 L354.9 507.3 L355.4 509.9 L355.0 511.4 L354.2 512.4 L354.2 513.3 L354.6 514.6 L355.7 515.6 L355.8 516.5 L358.3 517.0 L357.2 518.7 L357.1 520.0 L358.0 520.5 L358.0 521.9 L357.5 522.0 L357.9 523.1 L359.4 523.9 L359.3 526.3 L357.6 527.6 L356.7 530.7 L356.1 530.7 L355.2 531.6 L354.5 533.5 L355.0 534.7 L354.1 534.8 L354.3 534.1 L353.8 534.1 L352.6 535.7 L352.2 535.5 L350.8 536.6 L348.9 535.1 L349.2 534.0 L347.7 533.2 L347.7 531.9 L348.7 531.0 L348.0 529.2 L348.4 528.8 L348.1 528.2 L348.5 528.3 L348.2 527.6 L348.6 527.1 L348.0 526.7 L348.1 526.0 L349.0 525.2 L348.2 523.2 L348.3 522.6 L348.6 522.9 L348.9 520.7 L350.6 521.4 L351.5 521.0 L351.9 521.3 L352.3 520.2 L351.8 520.2 L350.0 517.9 L345.8 516.3 L346.2 516.7 L342.1 517.8 L341.4 519.5 L340.3 520.3 L340.6 522.0 L340.6 520.9 L341.5 521.0 L340.9 522.1 L336.4 524.4 L335.5 526.1 L335.9 527.5 L334.8 529.4 L334.5 529.3 L334.8 529.7 L332.7 531.2 L331.9 533.3 L331.8 534.5 L333.0 535.8 L332.8 536.1 L327.9 534.0 L328.0 533.6 L327.8 534.0 L323.3 533.1 L320.3 533.8 L318.8 533.3 L318.7 532.9 L318.8 533.3 L314.0 532.3 L311.1 532.3 L310.7 529.4 L311.2 528.2 L311.1 527.2 L311.5 526.5 L312.9 525.8 L313.9 525.9 L314.2 525.1 L315.5 524.4 L316.1 522.5 L317.4 521.6 L317.2 520.4 L317.6 519.2 L319.3 517.8 L319.4 516.9 L320.0 516.7 L319.7 515.7 L320.1 515.8 L320.8 515.0 L320.0 513.9 L320.7 512.9 L322.0 512.6 L322.3 511.6 L323.4 511.3 L323.7 510.6 L326.2 509.8 L327.3 508.2 L328.2 508.5 L328.5 507.9 L329.8 507.3 L330.1 506.3 L329.1 504.4 L330.2 503.7 L330.4 502.8 L329.6 502.6 L329.6 501.7 L330.2 500.9 L329.7 500.5 L330.2 499.6 L331.0 499.7 L331.8 497.3Z M399.5 452.2 L400.0 452.0 L401.0 453.6 L405.7 455.1 L406.5 456.5 L405.5 456.8 L404.8 458.3 L404.0 462.6 L402.3 465.7 L401.6 468.7 L401.1 469.0 L401.5 469.2 L401.0 470.7 L401.6 470.7 L401.6 471.0 L401.0 471.0 L401.1 472.0 L401.6 472.9 L400.5 475.5 L399.9 475.7 L399.8 477.5 L401.3 483.8 L404.1 489.4 L403.5 490.0 L403.0 489.7 L403.4 490.9 L403.8 491.4 L403.4 490.3 L404.3 489.9 L406.3 493.7 L408.7 496.7 L407.7 496.9 L405.6 495.2 L404.3 493.1 L402.1 492.2 L401.1 490.5 L398.6 488.4 L397.9 489.5 L398.3 490.3 L397.0 489.5 L395.9 490.2 L394.4 490.4 L393.0 491.6 L391.9 491.2 L390.8 491.9 L389.7 491.6 L388.2 492.3 L387.2 491.1 L385.7 490.8 L383.7 489.6 L381.9 488.4 L381.7 487.3 L380.2 486.5 L377.3 482.2 L376.8 483.0 L375.6 482.7 L374.4 478.4 L375.2 478.1 L375.5 478.5 L378.2 477.2 L379.0 474.6 L379.8 474.2 L379.9 474.7 L380.7 475.0 L380.8 473.7 L382.3 473.2 L382.5 472.2 L383.0 472.6 L384.6 472.4 L385.3 471.9 L385.2 471.4 L386.3 471.8 L387.1 471.1 L387.9 471.7 L388.9 471.5 L390.0 467.9 L390.8 467.4 L390.2 462.5 L389.5 461.1 L389.9 460.6 L391.6 460.2 L390.6 458.5 L390.8 456.1 L390.4 455.1 L390.3 452.2 L391.6 452.2 L392.5 453.6 L393.7 454.1 L394.0 455.7 L395.8 456.4 L396.6 457.5 L397.3 456.6 L397.9 456.4 L398.7 455.1 L400.3 454.7 L399.4 453.2 L399.5 452.2Z M377.6 370.7 L381.2 371.4 L381.6 370.7 L383.2 370.4 L383.2 371.9 L384.8 372.5 L385.8 373.6 L387.2 373.2 L387.3 374.2 L389.1 374.3 L390.4 375.1 L391.1 374.4 L392.0 374.7 L392.5 375.9 L394.1 376.1 L394.5 376.5 L395.0 378.8 L396.2 379.8 L397.2 379.6 L397.4 381.0 L398.8 382.1 L399.3 384.0 L400.5 384.6 L399.4 386.3 L399.9 387.4 L399.3 389.3 L397.7 388.9 L397.4 389.5 L398.7 391.9 L398.0 392.9 L398.5 393.5 L398.3 394.0 L400.0 396.2 L398.8 396.8 L398.8 398.4 L397.3 399.6 L397.4 401.0 L397.1 401.4 L396.7 401.2 L396.5 402.4 L395.7 402.9 L396.0 406.2 L394.5 408.4 L394.3 409.8 L393.0 410.6 L390.2 410.5 L390.6 412.3 L390.2 413.7 L390.4 414.8 L390.0 418.7 L391.0 419.7 L389.3 421.9 L387.2 421.4 L386.3 422.1 L385.4 422.1 L383.9 420.5 L382.0 421.1 L381.1 419.1 L380.3 418.5 L380.1 419.1 L378.8 419.1 L378.2 418.5 L376.8 419.3 L376.0 418.2 L374.8 418.6 L374.0 417.3 L373.0 417.5 L371.4 415.8 L372.1 410.6 L373.2 409.8 L373.1 409.1 L372.6 409.0 L373.1 407.6 L372.8 405.6 L373.2 404.4 L375.8 404.9 L377.9 403.5 L379.1 401.9 L379.0 401.3 L377.5 399.4 L374.7 398.7 L373.8 397.4 L373.3 397.4 L373.7 393.6 L370.1 392.4 L368.4 391.1 L370.5 386.9 L372.8 384.9 L374.7 382.4 L376.0 377.1 L376.7 376.7 L376.2 376.5 L377.7 372.6 L377.6 370.7Z M254.2 541.9 L255.7 541.1 L257.7 540.9 L258.5 544.7 L259.5 545.1 L260.1 546.5 L259.5 547.4 L258.6 546.9 L257.8 547.0 L257.1 549.1 L256.2 549.5 L255.8 550.7 L254.9 551.3 L254.7 552.2 L255.9 552.9 L256.4 554.6 L257.2 554.7 L257.6 555.4 L257.6 556.9 L257.1 556.7 L256.6 558.4 L257.2 558.8 L257.2 559.8 L259.1 558.7 L261.2 559.5 L262.7 558.7 L263.8 559.2 L264.1 562.1 L265.1 562.7 L265.7 564.0 L266.5 564.4 L266.7 565.2 L268.7 565.7 L267.7 567.4 L267.7 568.0 L268.1 568.0 L267.9 568.5 L267.7 568.1 L266.6 568.7 L267.1 569.5 L266.9 569.2 L266.3 570.0 L266.6 570.5 L266.8 570.1 L266.9 570.6 L267.4 570.4 L267.3 571.0 L266.3 571.1 L265.3 571.8 L266.3 571.7 L265.0 572.8 L262.7 573.8 L262.2 574.9 L262.7 575.8 L262.4 576.0 L261.9 575.7 L261.7 576.2 L261.4 576.0 L261.3 575.5 L262.0 575.2 L261.8 574.4 L260.1 574.5 L259.8 573.9 L258.8 573.9 L257.8 573.2 L256.6 573.2 L256.7 573.6 L256.0 572.9 L254.3 572.5 L253.6 571.5 L252.4 571.5 L252.4 571.0 L250.7 569.8 L250.7 568.1 L248.9 566.9 L249.3 566.5 L249.0 566.0 L249.6 566.0 L249.7 566.7 L250.3 566.5 L250.9 565.1 L249.5 564.9 L249.5 564.2 L248.8 564.3 L248.3 563.2 L246.0 562.7 L246.0 562.1 L244.6 561.2 L243.3 558.8 L242.4 558.4 L240.8 558.8 L240.8 558.0 L241.5 557.7 L241.0 556.9 L242.4 555.9 L242.0 555.7 L241.4 556.0 L241.5 555.6 L241.0 555.3 L243.4 554.2 L243.1 553.8 L244.1 553.3 L242.9 552.1 L241.3 551.7 L242.2 550.8 L242.3 550.0 L243.2 550.4 L242.5 549.4 L243.8 549.6 L245.0 548.9 L244.3 549.0 L244.1 547.6 L244.1 548.0 L243.0 547.6 L242.9 546.1 L241.8 545.7 L242.6 546.1 L242.4 545.5 L240.6 544.6 L240.9 543.2 L241.5 542.9 L242.1 544.4 L243.1 544.0 L243.3 544.3 L244.8 543.9 L244.9 543.2 L245.4 543.4 L247.0 542.9 L247.4 543.6 L248.4 543.0 L248.7 542.3 L250.4 542.6 L252.9 541.5 L253.5 542.5 L254.2 541.9Z M265.8 556.4 L268.4 555.2 L268.1 555.5 L268.6 556.8 L268.2 557.1 L267.6 556.7 L267.3 558.1 L266.1 557.6 L265.9 558.3 L266.3 558.5 L265.4 558.2 L265.1 557.3 L265.8 556.4Z M74.7 532.0 L74.1 531.6 L74.6 532.4 L73.8 533.3 L75.1 532.4 L74.4 534.0 L75.0 534.3 L74.2 534.9 L75.1 535.3 L74.2 535.1 L74.6 536.1 L74.2 535.8 L74.4 536.1 L73.9 536.7 L74.0 536.2 L73.6 536.5 L73.3 535.8 L73.9 535.8 L73.6 535.2 L74.0 535.1 L73.5 534.4 L73.9 533.8 L73.3 534.1 L73.4 533.5 L73.0 533.9 L72.6 535.1 L72.3 533.9 L72.6 533.2 L72.1 533.7 L71.8 533.4 L72.1 533.8 L71.7 534.1 L72.2 534.5 L72.0 535.0 L71.5 534.3 L70.2 534.2 L70.6 533.8 L70.9 534.4 L71.2 533.9 L71.6 533.7 L71.4 532.1 L71.8 532.2 L71.5 531.2 L72.1 531.5 L72.6 530.4 L71.7 531.0 L71.6 529.7 L72.8 527.7 L73.5 527.9 L73.0 527.9 L72.3 526.6 L71.8 526.8 L72.7 523.6 L73.1 524.0 L73.6 523.6 L74.9 524.0 L74.5 523.6 L75.2 522.6 L76.0 522.8 L75.4 522.5 L75.6 521.9 L76.8 521.8 L77.3 522.1 L77.2 522.9 L77.7 522.5 L77.5 523.1 L77.8 523.1 L76.9 523.6 L77.7 523.9 L77.1 524.5 L77.3 524.9 L76.8 525.0 L76.4 524.4 L76.7 525.1 L76.0 524.9 L77.3 525.8 L77.2 527.2 L76.8 527.2 L76.2 528.9 L74.3 530.9 L74.7 532.0Z M70.0 544.3 L69.9 543.3 L69.7 543.6 L69.0 543.0 L68.6 543.6 L69.3 535.9 L69.5 535.2 L70.0 535.2 L70.1 536.6 L71.1 536.0 L71.2 536.8 L71.8 536.2 L72.1 537.3 L71.4 535.4 L72.2 535.7 L72.3 536.4 L72.5 536.1 L72.5 537.3 L72.6 536.9 L72.9 537.3 L72.8 536.6 L73.3 536.9 L73.5 536.5 L73.9 537.4 L72.9 537.9 L73.1 539.2 L72.4 539.3 L72.4 540.4 L72.1 540.1 L72.3 541.6 L71.9 541.5 L71.9 542.7 L71.1 542.8 L71.3 543.3 L70.7 543.7 L70.4 543.3 L70.0 544.3Z M84.9 559.0 L83.8 558.1 L84.1 557.4 L83.6 556.9 L83.2 557.7 L82.9 557.1 L82.9 556.3 L84.0 556.9 L83.7 556.2 L83.1 556.1 L83.0 555.4 L83.4 555.4 L82.9 555.1 L83.2 554.9 L83.7 555.5 L83.9 555.1 L83.5 554.0 L84.6 553.1 L86.5 553.9 L86.2 555.1 L85.7 555.2 L87.3 556.0 L86.1 556.4 L87.3 556.9 L87.0 557.7 L85.4 557.8 L84.9 559.0Z M75.4 578.4 L74.5 577.9 L74.7 577.0 L75.1 577.7 L76.1 578.0 L76.2 577.4 L75.5 577.0 L75.5 576.3 L76.2 575.8 L76.7 576.4 L76.6 575.8 L77.1 575.9 L76.1 574.9 L76.7 574.0 L77.3 573.9 L77.0 571.9 L78.8 571.6 L79.3 570.7 L79.6 571.7 L79.5 570.8 L80.3 570.8 L79.4 570.0 L80.4 569.7 L80.4 571.2 L80.9 571.6 L80.2 571.9 L80.2 572.6 L79.3 572.6 L79.8 573.3 L78.9 573.7 L79.1 574.2 L78.5 574.2 L79.0 575.2 L77.9 576.8 L75.4 578.4Z M82.7 571.5 L82.7 571.2 L83.5 571.3 L83.9 570.2 L84.2 570.8 L83.8 571.6 L84.1 571.9 L84.6 571.7 L84.5 572.0 L85.1 572.2 L86.0 571.5 L86.8 572.0 L86.9 571.4 L87.3 571.5 L87.4 572.5 L86.5 574.4 L88.1 576.2 L88.3 578.4 L90.3 579.5 L91.9 579.2 L92.3 581.0 L91.5 581.3 L91.4 581.9 L93.2 583.3 L93.7 584.4 L94.5 584.7 L95.5 586.0 L99.7 587.2 L99.1 588.8 L97.0 589.7 L96.5 590.6 L97.3 590.2 L97.9 591.0 L97.6 591.4 L98.0 591.1 L99.3 591.5 L100.9 590.3 L102.8 590.3 L103.7 591.1 L104.9 593.6 L104.8 595.5 L104.0 596.6 L104.2 597.7 L102.8 598.6 L101.5 598.5 L101.4 599.4 L100.4 600.2 L99.5 600.0 L99.8 600.3 L98.9 600.7 L98.9 599.6 L97.7 598.6 L97.6 597.0 L98.1 597.5 L98.5 597.2 L99.9 595.6 L99.9 594.8 L99.3 594.4 L99.5 593.7 L99.1 593.2 L96.3 593.1 L94.6 594.3 L92.4 594.2 L92.6 594.9 L91.7 596.1 L91.4 595.9 L90.8 597.8 L89.2 598.5 L89.1 599.4 L87.6 600.5 L87.6 601.0 L87.2 600.5 L86.4 601.0 L86.3 600.6 L87.5 599.8 L88.6 597.9 L88.7 596.8 L88.2 597.1 L87.9 596.4 L88.9 596.0 L88.7 596.4 L89.2 596.7 L90.1 594.9 L90.0 594.4 L89.4 595.5 L88.6 595.5 L88.9 594.7 L88.2 594.6 L88.4 594.1 L87.8 593.8 L88.1 593.4 L87.0 592.5 L87.3 591.8 L86.4 591.6 L86.2 592.3 L85.5 591.2 L85.1 591.3 L83.6 587.5 L83.2 588.0 L83.0 587.6 L82.8 585.7 L83.8 585.0 L83.4 583.6 L83.9 582.6 L84.3 582.7 L83.7 582.4 L84.3 582.1 L83.8 582.2 L84.2 581.4 L85.1 582.1 L85.2 581.8 L85.3 582.4 L85.7 582.3 L85.7 583.3 L86.3 582.9 L86.7 583.3 L85.9 584.4 L86.1 585.0 L86.2 585.5 L86.9 585.1 L86.5 585.0 L86.8 584.3 L88.3 585.3 L88.3 588.1 L87.9 588.0 L87.9 586.8 L87.5 587.0 L87.5 588.5 L87.6 588.8 L88.1 588.5 L88.2 589.0 L88.0 589.6 L87.7 589.4 L87.6 590.1 L88.4 590.2 L89.4 591.5 L89.5 590.4 L90.0 591.0 L90.3 589.6 L90.7 590.1 L90.8 589.7 L91.9 590.6 L92.4 590.4 L93.2 591.4 L94.1 591.1 L92.8 590.1 L92.9 589.5 L91.7 588.1 L91.6 586.4 L92.3 585.9 L92.1 584.8 L91.4 584.0 L89.9 582.8 L88.4 583.8 L88.5 583.1 L88.9 583.0 L87.8 582.7 L88.0 582.3 L87.7 582.0 L86.8 582.2 L86.9 581.4 L86.6 582.1 L87.3 582.8 L86.8 583.2 L86.5 582.7 L86.2 582.8 L86.3 582.3 L85.7 581.4 L86.4 581.4 L86.1 580.6 L86.6 580.9 L86.5 580.4 L87.0 580.4 L86.6 580.2 L86.8 579.8 L87.3 579.8 L86.4 579.6 L85.8 580.5 L85.6 579.1 L84.9 579.0 L85.2 580.8 L84.0 580.6 L83.9 581.2 L83.6 580.1 L84.3 580.3 L84.8 579.8 L84.0 578.8 L83.0 578.8 L83.6 578.1 L82.9 576.6 L82.7 578.0 L82.5 576.9 L81.9 577.3 L82.3 576.6 L81.8 577.2 L81.8 576.8 L80.6 576.9 L81.0 574.9 L81.6 574.7 L81.3 574.2 L82.0 573.4 L82.5 573.5 L81.4 573.6 L80.7 572.9 L81.1 572.6 L80.8 570.9 L81.7 570.8 L81.6 571.2 L82.3 571.0 L82.7 571.5Z M67.8 575.2 L66.4 574.3 L67.0 573.7 L67.8 573.7 L68.2 573.2 L68.9 574.3 L67.8 575.2Z M66.4 591.0 L65.9 590.7 L65.8 588.9 L66.3 588.4 L65.7 587.6 L66.4 588.2 L66.5 587.8 L66.1 587.2 L65.3 587.2 L65.6 586.2 L65.2 586.7 L64.9 586.1 L64.3 586.3 L64.9 585.1 L65.4 585.7 L65.9 585.1 L66.1 585.7 L66.1 585.1 L66.4 585.0 L65.8 584.8 L65.8 583.2 L66.4 582.7 L66.5 583.5 L67.1 583.3 L66.7 582.1 L67.6 581.1 L67.2 579.8 L67.7 578.3 L67.4 579.7 L67.9 580.4 L67.8 582.0 L67.2 582.8 L66.9 584.8 L67.7 585.0 L69.3 584.1 L69.9 584.3 L69.8 585.4 L68.6 586.7 L68.0 586.6 L67.5 585.7 L67.7 587.1 L67.0 587.0 L67.3 587.9 L67.0 588.1 L67.5 589.5 L66.6 589.3 L66.4 591.0Z M65.4 590.0 L65.0 589.1 L63.9 589.4 L64.0 588.9 L63.6 588.9 L63.4 587.7 L64.7 588.8 L64.6 587.8 L64.0 587.6 L64.2 586.7 L64.6 587.2 L65.0 587.0 L65.5 588.1 L65.4 590.0Z M60.8 592.8 L59.8 592.0 L59.7 590.3 L59.9 590.0 L60.6 590.2 L60.8 591.3 L61.1 590.8 L60.6 589.8 L61.7 590.7 L62.0 591.6 L60.8 592.8Z M58.2 599.7 L57.6 599.5 L57.1 598.5 L55.1 598.3 L54.6 598.9 L53.1 598.0 L53.4 596.8 L53.5 597.9 L53.9 597.5 L54.4 598.4 L55.0 597.5 L54.3 597.9 L54.2 597.5 L54.6 597.0 L54.3 596.6 L55.1 596.9 L54.5 596.5 L55.2 596.7 L54.9 596.1 L55.3 595.9 L54.5 595.6 L54.5 594.8 L54.9 594.9 L54.4 594.1 L54.5 592.1 L54.8 591.8 L55.8 592.5 L55.7 593.5 L56.7 592.9 L57.1 592.9 L56.7 593.0 L57.0 593.2 L57.6 592.5 L58.2 593.7 L58.1 593.1 L58.7 593.0 L58.6 592.6 L57.8 592.8 L59.1 591.5 L59.0 592.3 L59.6 592.8 L59.0 593.1 L59.8 592.8 L59.6 593.6 L59.8 593.2 L60.5 593.5 L60.0 594.1 L60.3 595.5 L61.7 596.9 L61.1 597.4 L59.5 597.4 L59.2 596.7 L58.0 597.1 L57.8 598.0 L58.7 598.4 L58.7 599.0 L58.2 599.7Z M406.1 320.4 L405.6 323.0 L406.5 323.7 L409.2 323.6 L409.6 326.4 L408.6 326.6 L408.1 331.0 L407.0 331.1 L406.7 332.2 L405.8 332.9 L406.4 333.5 L406.0 334.5 L406.4 335.1 L405.4 336.6 L405.5 340.2 L406.5 344.0 L405.8 344.2 L405.0 343.5 L403.7 344.2 L403.9 345.7 L405.7 346.8 L404.4 348.6 L403.6 349.0 L405.0 350.8 L405.0 352.2 L404.3 353.9 L402.4 355.2 L402.7 356.4 L402.0 357.7 L402.3 358.4 L401.1 359.2 L401.1 360.5 L400.4 360.7 L400.3 361.6 L400.9 361.8 L401.8 363.4 L401.5 364.9 L402.2 365.2 L402.2 366.0 L404.3 367.4 L403.6 368.3 L403.7 368.9 L404.9 369.6 L404.0 370.0 L403.3 371.0 L403.9 371.6 L403.5 371.8 L403.4 373.0 L404.8 373.4 L405.1 374.1 L403.8 376.2 L404.1 377.7 L403.0 378.0 L400.7 380.1 L399.5 379.9 L398.0 380.6 L397.2 379.6 L396.2 379.8 L395.0 378.8 L394.5 376.5 L394.1 376.1 L392.5 375.9 L392.0 374.7 L391.1 374.4 L390.4 375.1 L389.1 374.3 L387.3 374.2 L387.2 373.2 L386.0 373.6 L383.2 371.9 L383.2 370.4 L381.6 370.7 L381.2 371.4 L377.6 370.7 L378.5 368.9 L378.2 367.2 L378.8 365.0 L380.7 363.7 L381.9 359.8 L382.8 352.8 L382.4 346.7 L382.0 347.0 L381.9 345.5 L380.8 343.6 L378.5 341.9 L376.7 342.0 L376.5 343.2 L375.9 342.9 L375.4 343.3 L374.7 342.9 L373.7 343.3 L373.1 341.5 L372.2 340.6 L372.1 340.0 L372.7 339.7 L372.1 339.4 L371.8 338.1 L372.0 337.7 L372.7 338.6 L375.3 339.6 L377.5 338.0 L379.3 335.0 L380.4 331.6 L380.2 330.8 L381.0 330.2 L380.6 330.1 L381.3 325.8 L380.8 324.4 L378.6 322.4 L380.3 322.2 L381.0 322.8 L381.0 321.7 L382.4 321.0 L383.6 322.3 L390.2 322.4 L390.6 321.4 L391.8 320.7 L392.2 321.2 L393.2 321.1 L393.3 322.1 L394.0 322.0 L395.4 323.0 L395.9 322.9 L395.8 323.7 L396.3 324.0 L397.1 324.2 L396.7 323.3 L397.7 322.8 L399.4 324.1 L400.9 323.2 L401.9 323.7 L401.9 322.9 L403.5 322.3 L403.9 322.6 L404.4 320.9 L406.1 320.4Z M209.3 503.2 L208.9 504.5 L209.2 504.8 L210.9 505.2 L211.7 504.9 L213.0 506.0 L213.3 506.7 L212.9 507.5 L213.7 507.8 L213.4 509.1 L213.9 510.0 L216.6 508.7 L217.2 509.2 L218.3 509.0 L220.4 507.3 L220.7 507.7 L220.1 508.5 L220.1 509.4 L221.0 509.7 L221.0 510.8 L219.7 511.2 L219.2 513.2 L218.3 513.4 L218.3 514.9 L217.3 515.1 L216.8 515.9 L217.5 516.6 L216.6 518.7 L217.8 519.9 L216.9 520.7 L216.6 521.9 L216.9 522.9 L217.6 522.8 L218.5 523.8 L218.5 524.6 L219.0 525.1 L218.5 526.1 L218.7 526.8 L218.4 526.3 L217.3 526.3 L217.1 526.8 L216.4 527.0 L214.7 525.9 L214.5 526.2 L215.3 526.5 L215.0 526.8 L215.6 526.9 L215.1 527.1 L216.2 527.0 L216.5 527.5 L214.9 529.2 L214.3 529.2 L214.4 530.0 L214.8 530.0 L214.3 530.6 L213.7 530.5 L212.9 531.5 L211.1 531.6 L211.2 530.7 L210.8 531.1 L209.2 530.4 L208.8 530.9 L207.8 530.9 L208.2 531.5 L210.4 531.1 L210.8 531.8 L210.4 532.0 L210.3 532.8 L209.5 533.0 L209.5 534.2 L208.7 533.3 L208.3 533.7 L208.4 534.8 L207.7 535.2 L207.8 535.8 L207.6 536.3 L206.9 536.3 L204.6 535.4 L203.9 535.9 L204.3 537.0 L203.3 536.8 L201.8 533.4 L201.7 534.4 L201.2 534.4 L202.0 535.4 L200.8 535.1 L200.8 532.8 L200.4 532.8 L200.2 534.0 L199.5 533.5 L199.2 534.0 L197.6 534.5 L197.6 535.3 L196.1 535.5 L194.4 533.5 L195.7 535.7 L194.1 536.2 L194.6 535.5 L193.6 535.5 L193.3 534.7 L193.2 531.9 L191.4 529.4 L191.9 527.6 L191.3 527.2 L190.5 525.2 L191.1 522.6 L188.7 519.4 L189.0 517.6 L188.6 516.9 L189.3 515.1 L187.7 513.3 L188.3 512.6 L188.3 511.6 L189.4 511.8 L191.8 510.9 L191.4 508.7 L192.9 509.1 L194.4 508.4 L195.1 508.8 L194.5 507.1 L196.1 506.5 L197.1 502.9 L199.5 504.0 L201.4 504.0 L203.0 505.0 L204.0 506.7 L205.0 505.9 L204.9 505.1 L206.7 504.7 L206.9 503.7 L209.3 503.2Z M112.7 552.2 L113.0 551.5 L113.4 551.5 L114.9 552.1 L115.0 551.3 L115.5 551.2 L115.5 551.9 L115.0 552.1 L116.6 551.9 L116.9 552.9 L115.1 553.8 L114.8 553.4 L114.7 553.9 L115.6 553.9 L116.5 553.4 L116.4 554.0 L117.1 552.3 L118.1 552.0 L117.9 552.5 L118.4 552.4 L117.8 552.9 L118.5 552.5 L118.9 552.9 L118.3 553.3 L119.0 553.1 L118.7 553.5 L119.1 553.6 L120.2 552.9 L121.1 550.9 L122.8 551.0 L122.9 551.7 L122.3 552.3 L122.7 552.6 L121.9 553.2 L122.4 553.6 L121.8 554.5 L122.2 554.5 L122.1 555.1 L121.1 555.8 L121.4 556.6 L122.3 556.4 L121.8 557.5 L122.3 557.1 L122.1 557.9 L122.7 557.8 L122.5 558.8 L122.8 558.8 L123.6 561.0 L124.1 561.1 L125.2 563.6 L125.8 563.8 L126.2 563.4 L127.9 564.0 L127.5 565.1 L128.0 566.6 L127.4 567.2 L127.7 568.0 L126.1 568.1 L123.4 567.4 L121.8 567.8 L120.4 568.8 L120.4 569.6 L119.5 569.9 L119.3 572.4 L118.7 572.4 L117.8 573.7 L118.5 574.3 L118.8 575.6 L118.4 576.1 L118.9 576.5 L117.8 576.8 L117.7 577.6 L118.6 577.9 L118.0 578.5 L119.5 579.5 L118.5 582.3 L117.6 582.4 L116.1 581.7 L114.9 580.5 L113.8 580.6 L113.4 579.8 L112.9 582.1 L110.6 581.8 L110.0 582.2 L110.2 582.8 L108.2 584.0 L108.8 585.5 L108.5 585.9 L105.9 585.6 L106.1 585.3 L105.6 585.3 L106.2 584.6 L106.1 583.9 L105.6 582.6 L105.0 582.3 L105.2 581.9 L104.5 581.4 L104.5 580.7 L104.0 580.6 L103.5 578.3 L104.6 577.7 L104.4 576.8 L104.8 576.9 L105.0 576.2 L105.7 576.5 L106.1 575.1 L106.6 576.1 L107.2 575.3 L106.8 574.8 L107.7 574.4 L107.5 573.7 L108.0 573.9 L108.4 573.3 L109.1 573.3 L109.1 569.8 L107.9 569.5 L106.4 570.5 L106.2 571.1 L105.4 571.3 L105.5 570.7 L105.0 570.0 L103.8 569.8 L101.5 568.0 L94.7 568.1 L94.7 567.1 L96.3 566.4 L96.9 566.7 L97.0 566.1 L97.8 565.7 L98.1 564.8 L96.7 565.3 L97.2 564.5 L96.2 564.6 L95.9 563.9 L96.5 563.8 L96.4 563.4 L97.6 563.5 L97.8 562.3 L99.1 561.9 L99.3 560.9 L100.1 561.6 L100.0 562.8 L101.2 563.1 L101.3 564.2 L104.2 563.4 L104.6 563.9 L104.7 563.3 L104.9 563.6 L105.0 563.0 L105.4 563.0 L105.1 562.1 L105.6 562.0 L105.1 561.7 L105.9 561.4 L105.8 560.5 L104.0 561.2 L103.7 562.0 L101.9 561.2 L101.7 560.3 L102.1 560.3 L102.6 561.3 L104.8 560.5 L106.8 558.1 L106.8 557.0 L106.3 556.9 L106.1 555.8 L106.9 555.7 L107.0 554.2 L108.2 554.2 L108.4 553.1 L109.6 553.1 L110.2 553.6 L111.6 553.4 L112.5 553.0 L112.3 552.5 L112.7 552.2Z M297.4 469.0 L298.5 468.6 L298.4 468.1 L300.4 466.0 L301.3 466.1 L301.7 467.1 L302.9 465.9 L303.2 466.3 L304.7 465.9 L304.8 467.3 L307.1 466.2 L307.5 467.4 L309.2 468.0 L309.6 467.5 L310.4 467.6 L311.5 468.8 L312.9 469.0 L312.9 469.7 L314.6 470.8 L314.8 472.2 L312.6 475.2 L313.2 477.0 L312.1 478.2 L312.0 479.3 L312.7 480.2 L313.9 480.6 L313.3 482.9 L311.9 484.0 L310.0 487.2 L309.5 487.3 L308.7 486.7 L307.2 487.1 L306.7 488.7 L305.9 488.9 L305.6 489.9 L306.0 490.6 L307.3 490.5 L307.8 491.5 L309.6 492.1 L310.8 494.9 L312.2 496.3 L311.3 497.8 L312.0 498.7 L313.0 498.8 L313.1 500.2 L314.8 501.6 L314.8 503.1 L313.7 503.9 L314.9 505.7 L313.2 505.6 L313.9 506.4 L314.1 508.0 L312.7 508.9 L312.9 509.9 L311.7 509.8 L309.1 512.0 L308.7 511.3 L307.9 511.3 L307.7 510.5 L306.6 510.6 L306.6 510.0 L305.5 509.3 L304.5 509.3 L303.0 510.5 L302.0 510.5 L301.3 509.4 L299.5 508.7 L298.9 509.0 L298.5 507.4 L298.1 507.3 L297.8 506.2 L295.8 504.7 L296.1 504.0 L295.3 504.1 L295.3 504.9 L294.1 505.6 L291.6 506.3 L289.7 505.8 L287.1 510.4 L287.0 514.4 L286.3 513.1 L286.2 513.9 L285.4 513.7 L283.4 511.0 L282.9 509.6 L282.2 510.4 L281.0 510.3 L280.3 511.0 L279.9 510.5 L279.4 510.9 L278.4 510.0 L278.9 509.5 L278.7 508.3 L279.5 506.2 L279.3 505.3 L280.2 504.6 L279.2 503.5 L279.4 501.7 L278.5 500.9 L279.0 500.0 L278.0 498.2 L277.2 499.1 L277.0 498.6 L276.4 498.6 L276.5 496.1 L275.5 495.9 L275.1 494.7 L275.7 493.8 L275.5 493.3 L276.4 492.4 L276.5 490.2 L278.0 489.5 L279.6 490.4 L281.1 490.4 L281.7 491.3 L282.2 490.0 L283.6 490.4 L284.4 489.7 L285.1 490.1 L285.8 489.4 L286.2 490.3 L287.7 490.0 L288.1 489.5 L290.0 489.9 L290.3 488.2 L291.2 487.7 L290.9 486.3 L289.8 485.2 L289.9 484.4 L288.7 483.8 L288.7 482.8 L288.0 482.5 L288.2 480.6 L289.1 479.9 L288.8 479.2 L289.5 477.2 L289.0 476.5 L290.0 476.1 L291.5 473.3 L290.4 472.6 L289.7 471.4 L290.9 471.2 L291.0 469.7 L291.8 469.6 L292.0 468.9 L292.1 469.9 L293.0 469.2 L294.2 469.8 L294.9 471.0 L294.6 472.3 L295.1 472.5 L296.1 471.9 L296.4 470.9 L297.3 470.5 L297.4 469.0Z M402.6 294.4 L404.2 286.9 L406.2 284.1 L405.9 283.0 L406.3 282.1 L409.0 284.5 L410.9 284.7 L412.2 285.5 L414.6 288.4 L416.8 289.6 L417.9 289.8 L419.8 289.2 L422.5 287.1 L420.5 296.7 L420.6 305.5 L421.6 312.1 L423.8 319.4 L425.2 320.6 L426.4 320.1 L429.6 323.6 L426.8 325.1 L426.7 326.3 L425.4 327.2 L423.7 326.1 L422.6 326.1 L421.6 326.7 L421.3 326.3 L420.7 327.4 L420.0 327.6 L419.0 326.0 L416.0 328.1 L413.8 328.5 L412.7 329.2 L412.8 330.1 L410.0 331.4 L409.2 331.3 L408.2 329.9 L408.6 326.6 L409.6 326.4 L409.2 323.6 L406.5 323.7 L405.6 323.0 L406.1 320.4 L404.4 320.9 L403.9 322.6 L403.5 322.3 L401.9 322.9 L401.9 323.7 L400.9 323.2 L399.0 324.1 L398.7 323.3 L397.7 322.8 L396.7 323.3 L397.1 324.1 L396.8 324.2 L395.8 323.7 L395.9 322.9 L395.4 323.0 L394.0 322.0 L393.3 322.1 L393.2 321.1 L392.2 321.2 L391.8 320.7 L391.0 321.0 L390.2 322.4 L383.6 322.3 L382.4 321.0 L381.0 321.7 L381.0 322.8 L380.3 322.2 L378.6 322.4 L378.7 317.9 L377.9 316.5 L376.6 316.6 L376.3 315.8 L377.5 314.3 L378.2 314.4 L378.4 313.4 L379.2 313.0 L380.2 310.7 L381.7 309.9 L383.8 311.0 L387.5 308.9 L388.9 304.7 L389.5 300.0 L389.3 298.2 L387.2 296.6 L388.7 296.8 L389.3 296.2 L389.8 292.1 L393.5 295.1 L394.4 294.9 L395.9 293.4 L397.5 294.0 L398.3 294.9 L399.4 304.0 L400.2 307.0 L401.6 308.4 L403.4 308.3 L405.2 306.5 L405.5 304.3 L404.6 304.0 L405.2 303.9 L405.7 302.0 L407.7 302.7 L408.8 303.9 L408.6 304.9 L411.2 305.7 L412.4 307.3 L413.6 307.2 L415.1 305.3 L416.0 302.6 L416.4 298.7 L417.3 297.1 L416.3 294.4 L414.6 292.4 L413.7 292.4 L413.0 293.6 L413.6 292.9 L413.6 293.6 L410.8 295.8 L408.6 295.1 L407.6 296.0 L404.8 296.4 L403.7 297.5 L402.3 296.8 L402.2 295.0 L402.6 294.4Z M249.1 516.1 L249.5 517.4 L252.7 518.3 L252.4 519.8 L253.3 520.0 L254.2 521.1 L255.3 520.8 L255.3 520.3 L254.6 520.3 L255.2 519.6 L255.1 519.0 L256.2 519.1 L255.9 520.7 L257.1 520.7 L260.2 525.7 L259.7 526.4 L259.2 526.3 L259.1 528.4 L258.2 529.2 L258.3 530.0 L257.6 532.6 L258.5 533.5 L257.6 534.9 L258.4 535.7 L258.6 537.2 L258.7 538.4 L258.1 539.4 L258.5 540.3 L257.7 540.9 L255.3 541.2 L253.6 542.5 L252.9 541.5 L250.4 542.6 L248.7 542.3 L248.4 543.0 L247.4 543.6 L247.0 542.9 L245.4 543.4 L244.9 543.2 L244.8 543.9 L244.2 544.2 L242.1 544.4 L241.5 542.8 L245.1 541.8 L249.4 537.3 L249.7 535.1 L249.8 535.8 L250.5 535.9 L251.6 534.2 L250.6 534.1 L250.3 532.6 L250.9 533.7 L251.0 533.0 L251.8 534.0 L251.7 533.3 L252.2 533.2 L251.7 533.1 L252.0 532.9 L251.0 532.9 L251.0 532.4 L251.6 532.7 L250.9 531.9 L251.2 532.1 L251.5 531.7 L251.6 532.1 L251.7 531.0 L250.8 530.4 L250.7 530.7 L251.0 530.1 L250.5 529.9 L250.9 529.2 L250.3 529.1 L251.9 527.7 L250.6 524.5 L250.6 523.3 L251.0 523.2 L251.4 521.6 L251.0 521.8 L250.6 521.2 L252.0 520.5 L249.8 520.0 L248.4 519.0 L248.8 518.4 L248.6 516.8 L247.9 516.4 L248.5 515.9 L249.1 516.1Z M339.8 446.4 L341.0 446.8 L341.6 448.1 L341.8 450.8 L342.7 451.2 L342.9 452.0 L344.8 453.0 L344.5 454.3 L344.9 454.8 L344.2 456.0 L345.0 457.4 L342.8 458.0 L342.5 458.5 L342.1 458.2 L341.7 458.6 L340.6 458.5 L339.7 459.0 L340.3 459.9 L340.1 460.4 L338.1 461.0 L337.3 462.3 L337.3 463.8 L336.6 465.1 L336.6 468.3 L338.2 468.9 L338.3 469.5 L339.2 469.6 L339.6 469.1 L340.5 469.6 L342.2 468.9 L343.8 469.5 L344.1 473.4 L342.5 474.3 L343.7 478.2 L342.9 478.6 L342.3 478.0 L341.9 478.3 L342.6 479.5 L343.6 479.7 L343.9 480.2 L343.5 481.3 L344.0 482.8 L343.6 483.6 L346.0 485.3 L346.8 487.5 L346.5 488.1 L345.3 488.6 L345.0 489.5 L343.4 489.4 L343.0 489.0 L343.1 488.0 L342.5 487.6 L342.1 487.8 L340.1 487.4 L339.6 488.3 L338.5 488.1 L338.3 486.4 L336.0 485.4 L333.6 489.4 L332.2 488.5 L330.8 491.7 L332.2 493.1 L330.7 494.7 L331.8 497.3 L331.0 499.7 L330.2 499.6 L329.7 500.5 L330.2 500.9 L329.6 501.7 L329.6 502.6 L330.4 502.8 L330.1 504.1 L329.1 504.2 L329.1 505.2 L330.1 506.3 L329.8 507.3 L328.5 507.9 L328.2 508.5 L327.3 508.2 L326.2 509.8 L323.7 510.6 L323.4 511.3 L322.7 511.2 L322.0 512.6 L319.2 513.1 L318.7 512.4 L317.2 511.9 L316.5 511.8 L315.7 512.0 L315.4 512.7 L313.4 513.0 L313.4 512.2 L312.5 511.0 L313.2 509.9 L312.7 508.9 L314.1 508.0 L313.9 506.4 L313.2 505.6 L314.3 505.9 L315.0 505.6 L313.7 503.9 L314.8 503.1 L314.8 501.6 L313.1 500.2 L313.0 498.8 L312.0 498.7 L311.3 497.8 L312.2 496.3 L310.8 494.9 L309.7 492.3 L307.6 491.3 L307.6 490.7 L306.0 490.6 L305.8 489.1 L306.7 488.7 L307.2 487.1 L308.7 486.7 L309.5 487.3 L310.0 487.2 L311.9 484.0 L313.3 482.9 L313.9 480.6 L312.7 480.2 L312.0 479.3 L312.1 478.2 L313.2 477.0 L312.6 475.2 L314.8 472.2 L314.6 470.8 L312.9 469.7 L312.9 469.0 L313.5 467.9 L314.2 467.7 L315.2 464.6 L316.2 464.4 L316.3 463.7 L315.6 463.5 L315.7 462.7 L317.5 461.8 L317.4 455.7 L319.7 453.8 L321.0 451.7 L320.6 449.9 L322.3 449.8 L323.5 450.5 L323.6 450.1 L325.0 450.5 L325.5 451.4 L324.7 453.3 L326.2 454.3 L328.0 452.6 L329.4 452.8 L330.8 451.9 L332.0 452.0 L332.5 453.0 L333.0 452.9 L333.3 450.5 L333.8 450.0 L334.6 450.2 L336.0 447.5 L339.8 446.4Z M138.3 562.2 L138.8 561.8 L139.2 562.3 L139.5 561.6 L140.7 562.5 L141.0 562.1 L142.7 563.7 L144.1 566.7 L144.1 570.2 L143.8 570.3 L143.1 572.3 L141.0 571.8 L141.6 573.1 L140.1 573.5 L140.0 574.4 L138.8 574.3 L138.4 573.6 L137.2 573.8 L137.7 577.2 L139.9 578.2 L141.2 577.3 L142.0 577.2 L142.3 577.7 L142.2 577.2 L142.7 577.5 L142.9 577.1 L142.9 577.5 L143.3 577.2 L144.9 578.6 L144.8 578.1 L145.5 578.1 L145.3 578.6 L148.2 578.4 L148.0 578.0 L149.1 577.7 L148.2 578.9 L148.1 580.1 L147.1 580.8 L147.0 582.0 L146.1 582.8 L147.5 583.3 L149.1 582.7 L149.5 583.0 L147.8 584.3 L148.1 584.8 L149.4 584.6 L149.5 585.2 L150.0 585.2 L150.3 584.1 L150.4 585.1 L151.0 585.0 L151.3 585.4 L152.1 584.2 L151.9 584.7 L152.5 585.6 L151.4 586.0 L150.0 585.7 L149.3 587.9 L149.1 587.4 L148.9 587.9 L150.9 589.7 L151.0 589.2 L151.2 589.5 L151.4 589.1 L151.6 590.0 L152.2 589.3 L152.3 590.3 L153.1 590.0 L153.1 589.5 L154.5 589.9 L154.6 590.4 L153.0 590.2 L152.4 590.6 L152.4 591.2 L151.8 590.7 L151.5 590.7 L151.8 591.9 L152.0 591.5 L152.6 591.8 L151.1 593.4 L150.8 593.0 L150.9 593.6 L150.6 593.8 L151.0 593.7 L151.2 594.4 L151.2 593.7 L151.7 594.2 L151.8 593.4 L152.5 594.1 L151.4 595.4 L150.9 594.8 L150.4 595.6 L149.9 595.0 L149.9 595.6 L149.6 595.3 L149.4 595.6 L149.0 594.8 L149.2 596.3 L148.6 595.3 L148.5 596.8 L149.0 597.0 L148.6 597.2 L147.8 597.3 L147.7 596.9 L148.1 594.2 L146.2 594.1 L145.4 593.4 L144.6 593.6 L143.8 595.8 L140.4 595.6 L139.7 596.3 L138.8 596.1 L137.9 595.5 L138.2 594.6 L136.9 593.1 L135.3 594.0 L133.5 594.2 L133.0 593.1 L130.7 591.3 L130.1 588.4 L130.6 587.8 L129.5 586.4 L129.1 584.8 L127.9 583.7 L127.5 581.5 L126.0 579.9 L124.5 579.4 L123.2 580.0 L122.6 579.8 L122.2 581.3 L123.5 583.4 L123.2 585.0 L122.6 585.7 L122.0 585.6 L121.4 584.6 L119.9 584.1 L119.5 583.2 L118.3 582.9 L119.5 579.5 L118.0 578.5 L118.6 577.9 L117.7 577.6 L117.8 576.8 L118.9 576.5 L118.4 576.1 L118.8 575.6 L118.5 574.3 L117.8 573.7 L118.7 572.4 L119.3 572.4 L119.5 569.9 L120.4 569.6 L120.4 568.8 L123.4 567.4 L126.1 568.1 L127.7 568.0 L127.4 567.2 L128.0 566.6 L127.5 565.1 L127.9 564.0 L129.2 564.6 L129.6 564.2 L130.9 565.5 L135.1 565.8 L134.9 565.2 L136.0 564.2 L136.2 564.5 L136.5 563.4 L137.2 562.9 L137.0 562.4 L137.9 562.3 L137.7 561.9 L138.3 562.2Z M282.7 509.6 L285.4 513.7 L286.2 513.9 L286.3 513.1 L287.0 514.4 L289.3 516.3 L290.0 518.5 L289.4 518.0 L286.5 519.5 L286.0 521.1 L287.0 521.6 L286.4 521.7 L285.8 524.1 L283.3 528.3 L283.0 531.0 L284.0 531.3 L283.2 533.6 L284.2 533.4 L286.6 534.4 L287.2 535.6 L289.2 536.5 L290.5 537.6 L291.5 537.7 L291.7 538.5 L292.1 537.8 L292.7 539.1 L293.5 539.0 L293.1 539.5 L293.7 540.0 L293.5 540.7 L294.5 539.7 L295.0 541.3 L294.5 541.8 L294.6 542.7 L293.9 542.0 L293.7 542.5 L293.3 542.2 L293.5 542.8 L293.0 543.1 L291.7 542.9 L292.1 543.4 L292.7 542.8 L292.8 543.3 L293.2 543.1 L293.2 543.8 L294.5 543.1 L293.6 544.1 L294.3 546.3 L293.4 546.4 L292.8 547.4 L289.9 546.4 L290.9 546.1 L291.7 546.7 L292.2 546.4 L292.3 546.9 L292.8 546.4 L293.1 546.7 L293.1 546.2 L292.3 546.3 L292.4 545.7 L293.3 545.9 L292.2 545.3 L292.7 544.9 L291.5 545.0 L291.7 544.3 L291.1 545.0 L291.7 545.5 L291.1 545.8 L290.6 545.4 L290.7 544.8 L290.2 544.7 L290.3 545.6 L289.1 545.1 L288.1 545.8 L288.4 544.3 L288.7 544.6 L288.5 544.2 L289.3 544.0 L288.8 543.5 L288.6 543.9 L288.6 543.4 L288.2 543.4 L287.9 544.3 L288.1 543.6 L287.2 543.5 L287.6 544.3 L287.2 544.1 L286.6 544.8 L287.8 544.6 L287.3 545.6 L285.7 546.7 L285.2 546.7 L285.0 546.0 L285.2 546.2 L284.7 546.0 L285.4 545.8 L285.3 545.3 L284.3 545.7 L284.0 546.9 L283.8 545.8 L283.4 546.5 L283.5 546.0 L282.7 545.9 L283.2 547.3 L282.7 546.5 L282.4 546.8 L282.8 547.1 L282.2 547.2 L282.9 547.6 L282.1 547.9 L281.6 547.5 L281.6 546.6 L280.9 546.9 L281.3 547.1 L281.2 547.9 L279.7 548.5 L279.7 547.9 L279.3 547.9 L278.7 548.9 L278.4 548.1 L277.5 548.6 L277.9 548.6 L277.8 549.2 L276.9 549.2 L276.5 550.1 L276.2 549.8 L276.5 551.5 L277.3 551.6 L276.8 552.6 L276.6 552.3 L276.0 552.8 L276.1 552.0 L275.7 552.5 L275.4 552.3 L276.2 551.3 L276.0 551.1 L274.8 552.1 L275.0 552.6 L274.0 553.0 L274.3 553.4 L275.5 553.5 L275.3 554.4 L276.4 555.1 L275.3 555.2 L276.1 555.6 L275.7 555.9 L276.2 556.8 L275.2 556.9 L275.1 556.5 L275.6 556.4 L274.4 555.8 L274.5 556.3 L273.8 556.8 L274.1 557.1 L274.7 556.7 L275.0 557.7 L274.6 557.7 L274.5 558.3 L274.1 557.8 L273.5 558.0 L274.0 558.2 L274.1 558.7 L273.5 558.9 L272.7 558.2 L272.6 559.5 L272.2 559.4 L272.1 559.9 L271.7 559.4 L270.9 560.3 L268.7 565.7 L266.7 565.2 L266.5 564.4 L265.7 564.0 L265.1 562.7 L264.1 562.1 L264.0 560.5 L264.2 559.9 L264.6 560.6 L264.8 560.1 L265.3 560.2 L265.4 559.7 L265.1 559.3 L265.0 559.7 L264.7 558.7 L265.2 558.8 L265.2 558.3 L266.3 558.5 L265.9 558.3 L266.1 557.6 L267.3 558.1 L267.6 556.7 L268.2 557.1 L268.6 556.8 L268.1 555.5 L268.7 554.2 L271.2 554.7 L270.9 552.6 L271.6 552.6 L271.0 551.2 L271.4 549.7 L270.8 548.4 L271.5 547.8 L271.3 547.1 L271.9 546.3 L270.8 544.5 L271.8 544.0 L269.9 541.0 L270.7 539.5 L273.9 539.1 L274.6 537.5 L274.2 536.2 L272.7 536.5 L272.4 535.0 L271.2 535.4 L269.2 534.1 L269.1 533.3 L269.9 532.0 L268.9 531.0 L269.6 531.4 L270.2 530.6 L269.3 529.5 L269.7 528.8 L268.5 527.5 L268.2 526.3 L270.3 525.5 L270.1 524.6 L271.3 523.8 L270.1 523.1 L270.8 522.3 L271.4 523.0 L272.8 522.9 L274.9 524.1 L278.2 522.5 L278.4 521.1 L279.6 519.8 L279.7 517.2 L280.3 516.6 L280.5 514.5 L280.1 514.2 L280.7 513.1 L279.3 512.1 L279.5 510.9 L279.9 510.5 L280.3 511.0 L281.0 510.3 L282.2 510.4 L282.7 509.6Z M175.7 511.4 L176.7 510.9 L177.2 511.6 L178.4 512.1 L179.5 511.2 L180.8 512.5 L183.1 511.9 L184.0 512.7 L187.2 512.4 L189.3 515.1 L188.6 516.9 L189.0 517.6 L188.6 519.2 L189.8 521.4 L191.1 522.6 L190.5 525.2 L191.3 527.2 L191.9 527.6 L191.4 529.4 L193.5 532.7 L193.3 535.9 L192.4 535.4 L192.2 534.7 L192.2 535.5 L193.1 536.3 L192.9 536.8 L192.3 536.2 L191.6 536.8 L191.5 538.3 L191.1 538.7 L188.8 538.1 L188.5 537.4 L187.5 537.8 L187.4 537.4 L187.9 537.6 L188.3 537.0 L187.6 535.9 L187.7 536.6 L187.4 536.1 L187.1 537.0 L183.9 537.9 L182.8 537.4 L182.7 539.2 L181.5 539.7 L178.9 539.3 L178.1 539.8 L177.8 539.4 L175.9 540.9 L175.5 540.1 L174.5 540.2 L174.2 541.4 L173.2 541.2 L173.2 542.0 L173.8 542.3 L173.4 542.7 L171.7 542.8 L171.2 543.8 L170.5 543.5 L170.5 543.9 L169.8 544.0 L168.6 542.9 L167.9 544.1 L167.0 544.2 L166.8 543.2 L167.2 542.9 L167.5 542.5 L166.7 542.5 L166.2 541.9 L166.3 541.0 L165.6 539.7 L165.7 538.4 L166.0 538.8 L166.4 538.0 L164.5 538.3 L164.5 537.8 L164.3 538.4 L162.1 537.8 L162.2 538.2 L161.7 537.8 L160.9 538.3 L161.3 538.5 L160.7 538.4 L159.2 540.7 L158.0 541.5 L157.7 542.4 L158.4 543.3 L157.0 543.4 L157.2 542.5 L155.5 542.2 L154.9 538.6 L154.3 538.8 L153.9 537.9 L153.2 537.7 L153.4 534.5 L152.8 532.6 L152.1 532.2 L152.6 531.2 L153.5 531.0 L154.7 529.4 L154.4 528.2 L155.6 525.7 L154.7 524.7 L157.4 523.3 L157.9 521.2 L159.0 521.5 L159.6 522.4 L160.1 521.5 L160.7 521.9 L161.7 521.6 L162.4 522.4 L163.5 520.9 L164.1 521.7 L166.5 522.0 L168.8 520.3 L170.1 520.7 L170.6 520.1 L171.2 520.4 L171.5 520.2 L171.2 519.0 L169.3 518.0 L170.7 516.4 L172.5 516.2 L172.5 515.5 L175.1 513.0 L174.8 512.5 L175.7 511.4Z M186.0 542.0 L184.3 539.9 L184.7 538.9 L185.5 539.0 L185.7 539.8 L186.1 539.7 L186.5 540.6 L186.0 542.0Z M182.8 542.6 L182.4 541.9 L182.8 540.7 L184.4 540.4 L184.7 541.4 L182.8 542.6Z M159.2 542.5 L158.9 541.6 L160.5 540.0 L160.9 539.7 L161.3 540.8 L159.2 542.5Z M163.8 546.5 L164.3 544.7 L164.6 544.8 L164.1 544.0 L163.8 544.9 L162.1 541.6 L163.6 541.8 L164.1 543.0 L164.6 542.8 L165.1 543.6 L165.2 542.6 L164.5 541.8 L163.9 542.1 L164.1 540.6 L165.0 540.8 L165.2 540.4 L165.7 541.4 L165.6 543.8 L165.0 544.6 L165.6 546.1 L163.8 546.5Z M176.9 544.2 L176.1 543.9 L175.7 542.8 L177.0 542.6 L177.1 542.1 L177.3 542.4 L177.6 542.6 L178.4 541.3 L178.7 541.6 L177.9 543.1 L178.1 543.9 L176.9 544.2Z M167.4 548.5 L166.9 547.6 L166.3 548.0 L166.0 547.5 L165.9 548.0 L164.8 548.3 L164.4 547.8 L164.6 547.0 L166.0 546.4 L165.7 545.4 L166.3 544.3 L166.9 544.0 L166.9 544.5 L167.5 544.8 L166.5 545.6 L167.3 545.8 L167.3 546.2 L167.6 545.8 L167.1 547.4 L168.1 546.7 L168.6 547.2 L168.4 547.5 L168.0 547.2 L167.4 548.5Z M423.2 148.7 L422.9 146.5 L424.1 145.0 L424.1 143.7 L425.3 142.3 L424.7 140.4 L424.9 138.6 L426.1 139.8 L426.0 140.4 L427.4 140.6 L427.9 140.1 L429.4 140.4 L431.1 139.4 L432.1 136.6 L433.6 136.3 L434.5 137.9 L436.0 139.1 L436.8 140.8 L440.3 143.3 L446.9 151.1 L449.5 153.7 L450.3 154.0 L450.4 154.8 L451.2 155.3 L451.5 156.8 L452.7 157.8 L452.9 159.4 L454.3 160.7 L455.0 162.3 L458.5 166.5 L463.0 170.6 L465.0 173.2 L475.4 180.5 L476.0 181.9 L477.5 182.9 L481.7 185.2 L491.7 189.2 L497.6 190.4 L500.2 191.4 L501.8 191.2 L502.2 193.9 L503.1 194.6 L503.4 196.0 L506.6 197.6 L512.9 198.8 L518.0 198.5 L521.3 196.0 L522.0 194.5 L523.7 193.7 L524.3 192.5 L529.4 189.2 L530.5 187.2 L533.4 183.8 L534.4 187.1 L533.4 189.5 L531.3 191.9 L530.9 194.4 L528.2 197.5 L526.8 200.3 L526.7 202.4 L525.9 203.4 L526.1 205.5 L528.4 209.5 L534.2 211.9 L534.3 213.0 L532.7 213.2 L533.0 213.1 L532.4 212.8 L534.1 212.5 L533.4 212.1 L533.7 211.7 L532.4 211.7 L532.6 211.3 L531.4 211.6 L532.0 211.0 L529.9 210.3 L529.9 211.3 L530.7 211.8 L532.4 218.4 L533.4 220.3 L535.7 222.9 L538.8 223.9 L540.0 222.2 L543.4 219.5 L545.4 219.9 L546.4 219.3 L548.2 219.9 L548.1 220.5 L546.5 221.6 L545.1 221.7 L544.2 222.5 L542.6 222.3 L541.7 223.6 L541.1 223.4 L540.8 225.7 L539.9 226.3 L540.0 227.0 L539.3 227.0 L539.7 227.7 L539.0 227.9 L539.2 227.4 L538.7 226.9 L536.4 226.8 L532.8 227.3 L530.5 228.4 L529.5 227.9 L528.8 228.0 L527.9 228.8 L528.0 230.4 L527.2 230.9 L527.2 231.6 L525.5 232.2 L525.3 233.3 L523.9 233.9 L521.0 233.6 L520.3 232.5 L519.8 232.5 L520.3 231.2 L518.7 230.8 L517.2 232.0 L516.5 233.6 L518.4 235.2 L518.1 235.4 L513.9 234.6 L508.7 234.6 L506.1 233.5 L505.9 232.5 L503.3 232.3 L500.4 232.8 L496.9 234.3 L493.2 236.6 L483.9 244.8 L478.0 252.9 L475.8 258.6 L476.6 261.2 L476.0 266.2 L474.5 268.0 L474.1 269.9 L474.3 270.9 L471.7 268.7 L470.9 267.0 L467.2 264.9 L465.8 263.4 L461.5 262.4 L459.9 261.1 L457.3 260.4 L454.7 258.4 L451.7 257.2 L450.6 256.0 L448.4 255.1 L445.6 253.0 L443.1 250.4 L438.3 248.8 L433.6 244.7 L429.9 243.3 L426.5 243.0 L428.4 242.0 L426.5 242.7 L426.4 242.4 L426.1 243.1 L422.6 243.7 L418.4 245.8 L414.3 248.9 L411.9 250.1 L408.2 254.3 L406.3 253.0 L406.9 252.6 L407.8 253.5 L407.7 252.7 L408.5 252.6 L405.9 251.7 L404.5 248.3 L401.8 246.7 L401.6 245.4 L399.6 243.5 L397.7 243.4 L396.0 244.0 L394.5 243.1 L392.8 243.1 L391.0 244.7 L389.2 247.2 L387.6 250.9 L387.2 253.1 L387.7 255.5 L390.8 256.8 L395.2 260.7 L396.4 261.0 L399.9 260.0 L401.5 260.9 L403.3 263.9 L405.9 265.9 L407.4 268.5 L413.0 271.0 L413.0 271.9 L414.0 272.4 L414.1 273.0 L413.3 273.6 L412.0 273.5 L410.3 275.6 L407.8 276.1 L405.8 274.7 L402.1 273.5 L400.9 273.8 L400.6 274.6 L400.0 274.7 L400.0 273.1 L400.4 273.8 L400.7 273.3 L400.4 272.3 L399.6 271.8 L398.2 271.8 L397.6 272.5 L397.1 274.5 L394.9 276.0 L393.6 275.9 L392.6 276.5 L392.2 280.1 L392.5 281.3 L391.6 282.6 L390.3 282.6 L387.3 283.8 L385.6 286.8 L384.0 285.6 L382.4 285.9 L380.6 284.2 L379.3 280.9 L379.1 278.8 L379.8 275.7 L381.6 272.8 L381.6 271.6 L382.5 271.7 L383.0 271.0 L383.1 269.8 L382.7 269.5 L383.5 268.3 L383.2 265.4 L380.0 260.1 L379.0 259.5 L377.0 259.3 L375.7 256.5 L373.8 255.9 L372.6 254.4 L372.9 253.9 L372.3 252.5 L372.7 251.0 L374.1 249.5 L374.7 247.0 L373.7 241.4 L375.9 239.0 L380.2 238.7 L381.0 237.5 L383.0 236.6 L384.2 233.9 L385.6 235.1 L386.0 236.2 L387.7 235.9 L387.7 234.0 L388.8 233.0 L390.1 230.6 L393.9 228.2 L394.0 226.7 L393.4 226.5 L391.1 222.5 L389.0 221.1 L388.0 219.5 L388.0 218.1 L388.9 216.1 L388.5 215.3 L390.8 215.6 L391.8 215.1 L391.9 214.1 L392.9 214.1 L395.4 216.5 L396.8 217.0 L397.3 217.5 L397.2 218.2 L401.2 219.9 L401.2 220.7 L401.6 221.0 L403.3 220.9 L403.6 220.2 L404.0 220.7 L405.2 220.6 L405.5 220.0 L408.1 219.7 L407.7 220.9 L408.0 221.4 L412.4 223.3 L416.1 221.5 L420.0 216.8 L420.0 213.5 L417.9 209.7 L418.7 207.3 L417.6 205.1 L416.9 202.1 L418.6 199.1 L420.6 198.1 L421.7 198.1 L422.4 197.3 L423.6 197.3 L425.4 195.2 L425.6 193.7 L426.1 194.3 L425.8 194.0 L426.4 190.9 L425.8 180.6 L426.6 180.2 L428.6 176.4 L429.8 168.6 L429.3 164.6 L427.6 158.3 L423.2 148.7Z M407.1 144.4 L405.7 140.3 L405.9 138.7 L405.1 138.2 L405.4 137.6 L406.4 138.5 L407.2 138.2 L407.1 137.5 L408.1 138.9 L407.9 142.8 L407.5 144.4 L407.1 144.4Z M410.6 146.3 L412.0 145.1 L413.1 146.1 L414.2 146.1 L415.6 147.5 L415.9 149.4 L414.5 150.9 L413.0 151.1 L410.4 148.6 L410.0 147.8 L410.6 146.3Z M545.7 194.7 L545.6 193.3 L548.1 190.6 L549.6 188.2 L552.7 185.4 L553.1 183.3 L554.4 182.0 L555.1 180.1 L556.5 178.8 L557.8 178.6 L559.4 179.8 L560.1 181.2 L562.6 182.3 L567.3 182.3 L569.7 181.3 L568.5 184.0 L567.2 184.9 L565.5 184.0 L564.0 184.8 L563.6 186.1 L563.0 186.1 L561.7 187.5 L556.8 187.7 L555.0 188.8 L554.3 190.7 L552.7 191.0 L550.5 192.6 L549.1 195.3 L549.6 196.5 L548.5 196.0 L547.7 196.6 L546.8 199.7 L545.0 200.3 L543.1 200.4 L541.3 201.7 L540.9 202.6 L540.1 209.5 L540.1 206.8 L536.8 207.2 L535.8 202.8 L537.1 202.1 L538.1 200.4 L541.2 198.7 L541.4 198.0 L545.7 194.7Z M363.3 261.7 L362.4 261.0 L361.9 257.0 L362.8 255.6 L364.6 255.3 L366.0 254.9 L366.3 254.4 L366.4 255.3 L365.1 257.2 L364.8 260.1 L363.3 261.7Z M234.0 492.8 L234.1 494.2 L233.6 495.4 L235.4 497.1 L235.8 498.3 L239.0 497.4 L239.3 498.6 L238.9 499.0 L239.4 502.3 L238.9 502.2 L237.7 503.0 L236.8 502.1 L236.1 502.2 L235.7 503.7 L235.9 505.7 L238.1 506.6 L238.4 507.4 L239.8 507.6 L240.1 508.6 L241.3 507.6 L242.7 507.9 L242.7 509.1 L243.9 510.0 L243.6 511.2 L244.2 511.6 L245.0 511.0 L246.2 511.1 L246.6 511.4 L246.4 512.3 L248.1 512.2 L248.2 512.7 L249.6 513.0 L249.9 515.0 L249.2 515.4 L249.1 516.1 L248.5 515.9 L247.9 516.4 L248.6 516.8 L248.8 518.4 L248.4 519.0 L249.8 520.0 L252.0 520.5 L250.6 521.2 L251.0 521.8 L251.4 521.6 L251.0 523.2 L250.6 523.3 L250.6 524.5 L251.9 527.7 L250.0 529.6 L249.4 529.7 L250.2 528.9 L249.4 529.6 L249.4 529.1 L248.9 529.0 L249.1 528.6 L247.9 527.8 L246.7 528.3 L246.9 528.6 L245.2 528.7 L245.5 528.9 L244.9 528.8 L244.4 529.4 L244.1 529.2 L243.9 530.5 L240.3 531.2 L239.1 530.5 L237.5 530.4 L234.1 527.5 L233.4 528.0 L232.9 527.5 L232.9 526.6 L232.6 527.0 L231.7 526.2 L229.9 525.2 L228.7 525.5 L228.6 524.9 L228.2 525.4 L228.4 524.7 L228.1 525.5 L227.7 525.3 L228.0 524.9 L227.4 524.9 L227.5 525.4 L226.9 525.0 L226.9 525.5 L226.3 525.3 L225.9 525.8 L225.9 525.2 L225.8 525.7 L224.7 524.8 L223.1 525.8 L222.8 523.8 L222.8 525.4 L222.4 525.8 L222.6 525.3 L221.8 525.4 L221.9 526.0 L221.3 526.7 L220.5 526.7 L219.7 525.8 L219.9 526.2 L218.7 526.8 L218.5 526.1 L219.0 525.1 L218.5 524.6 L218.5 523.8 L217.6 522.8 L216.9 522.9 L216.6 521.9 L216.9 520.7 L217.8 519.9 L216.5 518.4 L217.5 516.6 L216.9 516.3 L216.9 515.7 L217.3 515.1 L218.3 514.9 L218.3 513.4 L219.2 513.2 L219.7 511.2 L221.0 511.0 L221.0 509.7 L220.1 509.4 L220.1 508.5 L220.7 507.7 L221.6 508.2 L222.4 507.9 L223.9 506.5 L223.5 504.7 L223.8 503.6 L222.6 502.7 L222.8 501.0 L221.6 500.3 L221.3 498.0 L220.8 497.6 L221.0 495.8 L219.5 493.8 L221.3 493.7 L221.5 493.1 L221.8 493.4 L224.3 492.0 L224.9 492.7 L226.1 492.5 L226.8 493.2 L227.8 492.3 L228.0 492.9 L228.7 492.3 L229.2 492.8 L229.4 492.4 L230.7 492.6 L230.9 492.1 L231.1 492.7 L232.0 492.3 L233.2 493.4 L234.0 492.8Z M232.5 538.3 L235.1 534.8 L236.7 533.9 L238.7 531.8 L239.3 533.0 L238.5 534.1 L238.0 535.7 L235.6 538.7 L235.7 541.5 L237.1 543.2 L237.4 544.4 L234.2 545.7 L232.9 546.7 L231.0 547.0 L231.0 546.3 L230.1 545.8 L230.6 544.5 L230.1 545.0 L228.8 545.0 L229.3 544.4 L228.7 543.0 L229.6 541.7 L230.2 542.1 L230.9 541.8 L232.5 538.3Z M377.0 482.6 L377.3 482.2 L377.7 482.6 L380.2 486.5 L381.7 487.3 L381.9 488.4 L385.7 490.8 L387.2 491.1 L388.2 492.3 L389.7 491.6 L390.8 491.9 L391.9 491.2 L393.0 491.6 L394.4 490.4 L395.9 490.2 L397.0 489.5 L398.3 490.3 L397.9 489.5 L398.6 488.4 L401.1 490.5 L402.1 492.2 L404.3 493.1 L405.6 495.2 L407.7 496.9 L408.9 496.7 L409.2 497.7 L409.1 498.6 L408.1 497.8 L405.3 498.5 L404.5 498.1 L403.0 498.6 L398.1 502.9 L396.5 505.3 L395.6 508.2 L395.6 511.3 L396.2 512.4 L395.6 516.2 L395.2 517.0 L394.4 517.0 L393.7 518.5 L393.3 518.6 L392.9 518.0 L392.6 518.6 L391.7 518.5 L391.0 519.3 L390.1 519.4 L389.8 518.8 L387.8 519.1 L386.7 521.0 L385.4 521.4 L383.8 522.8 L383.3 525.3 L382.3 526.5 L379.6 526.6 L378.8 525.1 L377.2 524.3 L377.1 523.8 L378.8 523.8 L379.2 523.4 L380.1 523.5 L379.9 522.2 L378.7 521.6 L379.4 521.4 L379.0 520.4 L379.6 519.9 L379.1 519.3 L379.5 518.3 L378.8 516.5 L380.3 514.4 L379.5 512.2 L377.7 511.3 L378.8 511.3 L379.4 510.7 L378.9 510.3 L379.3 509.8 L379.9 510.1 L379.5 509.2 L381.0 509.9 L380.8 509.4 L381.3 509.4 L381.0 509.3 L381.7 508.8 L381.0 508.0 L381.2 507.2 L382.5 506.8 L382.6 506.3 L383.0 506.5 L382.6 506.4 L382.7 506.8 L383.2 506.6 L383.0 505.9 L383.4 505.7 L383.7 506.5 L383.6 505.9 L384.2 505.5 L384.6 506.0 L384.3 505.4 L385.0 505.0 L384.7 504.7 L385.3 504.4 L385.7 503.2 L386.0 503.0 L386.7 503.6 L386.5 502.9 L387.3 503.0 L386.6 502.5 L387.6 502.4 L386.4 502.3 L386.3 501.6 L387.2 502.2 L387.3 501.4 L386.5 501.4 L386.8 501.0 L386.3 500.6 L386.3 501.3 L384.2 498.9 L383.5 499.0 L383.9 498.8 L383.4 498.7 L383.4 497.6 L383.3 498.0 L382.4 497.7 L382.5 498.3 L381.8 498.2 L382.3 498.4 L381.5 498.9 L382.1 499.5 L380.9 499.8 L380.9 500.3 L380.1 500.0 L380.5 498.1 L381.4 497.3 L380.3 494.8 L380.8 491.1 L378.5 487.0 L378.2 484.8 L377.0 482.6Z M313.8 447.2 L314.8 448.3 L316.1 448.6 L316.4 449.3 L316.7 453.0 L317.7 455.1 L317.4 457.5 L317.8 459.0 L317.3 460.7 L317.5 461.8 L315.7 462.7 L315.6 463.5 L316.3 463.7 L316.2 464.4 L315.2 464.6 L314.2 467.7 L313.5 467.9 L313.0 469.0 L311.5 468.8 L310.4 467.6 L309.6 467.5 L309.2 468.0 L307.5 467.4 L307.1 466.2 L304.8 467.3 L304.7 465.9 L303.2 466.3 L302.9 465.9 L301.7 467.1 L301.3 466.1 L300.4 466.0 L298.4 468.1 L298.5 468.6 L297.4 469.0 L297.3 470.5 L296.4 470.9 L296.1 471.9 L295.1 472.5 L294.6 472.3 L294.9 471.0 L294.2 469.8 L293.0 469.2 L292.1 469.9 L292.0 468.9 L291.8 469.6 L291.0 469.7 L290.9 471.2 L290.2 471.3 L289.7 471.4 L289.4 469.8 L290.1 469.2 L289.7 467.7 L288.9 466.8 L289.7 466.0 L289.6 463.7 L290.3 462.1 L289.5 461.4 L289.2 459.7 L290.4 457.7 L290.1 456.6 L289.3 455.9 L291.0 454.5 L291.2 451.5 L292.3 448.4 L293.3 447.5 L294.0 447.3 L294.5 447.7 L294.9 446.9 L296.4 447.0 L296.8 447.3 L296.1 448.0 L296.3 448.5 L294.9 450.4 L295.9 452.0 L297.8 453.8 L298.7 453.9 L298.1 454.3 L299.3 454.8 L299.0 454.0 L300.8 454.9 L302.2 454.6 L304.7 455.0 L306.9 453.3 L307.6 450.8 L307.3 450.0 L308.0 448.8 L309.8 447.9 L313.8 447.2Z M352.9 490.4 L353.5 489.4 L355.2 488.9 L356.3 489.8 L358.5 490.3 L360.2 491.2 L363.3 491.6 L364.0 493.0 L365.4 493.2 L366.0 494.3 L369.1 493.8 L370.3 492.8 L370.4 493.8 L369.6 494.4 L370.6 494.1 L370.6 494.8 L371.7 494.0 L372.7 494.4 L373.3 493.3 L374.7 493.3 L376.1 494.1 L376.7 493.4 L376.6 492.9 L377.8 493.2 L378.5 492.9 L378.7 493.7 L380.0 493.6 L380.1 494.2 L380.6 494.2 L380.3 494.8 L381.4 497.3 L380.5 498.1 L380.1 499.5 L378.2 499.3 L378.0 500.0 L377.4 499.4 L377.8 498.9 L377.4 499.3 L377.7 498.7 L377.2 499.1 L376.9 498.8 L376.4 501.1 L376.7 502.2 L377.6 501.9 L378.3 503.1 L377.8 503.5 L376.8 502.8 L375.2 503.0 L375.2 502.4 L374.5 502.0 L374.1 501.1 L371.1 499.3 L370.0 498.9 L369.2 500.3 L368.2 499.5 L367.9 500.2 L368.3 500.1 L369.5 501.4 L369.0 501.9 L369.0 501.0 L368.5 501.3 L368.9 504.0 L368.4 504.0 L366.3 500.9 L362.9 499.7 L361.7 499.9 L360.9 498.4 L359.9 498.4 L359.4 497.5 L355.3 495.5 L354.1 493.6 L353.6 491.3 L352.9 490.4Z M368.1 534.5 L365.8 533.5 L365.5 531.2 L365.9 530.0 L368.0 531.1 L368.4 533.1 L368.1 534.5Z M363.5 547.2 L362.6 545.9 L363.5 544.0 L363.7 543.5 L364.0 544.3 L363.5 547.2Z M370.4 558.0 L369.9 557.7 L369.6 556.8 L370.1 555.3 L370.9 555.1 L372.0 555.6 L372.2 557.2 L371.2 558.0 L370.4 558.0Z M380.8 595.3 L379.3 594.3 L379.2 593.3 L378.5 593.1 L378.0 592.1 L378.2 591.2 L378.9 591.1 L381.5 593.4 L381.5 594.2 L381.0 594.3 L380.8 595.3Z M358.0 474.7 L361.3 476.3 L363.1 476.3 L363.7 477.0 L364.7 476.1 L367.6 478.6 L369.6 478.6 L371.4 478.0 L372.5 478.9 L373.5 477.9 L374.5 478.9 L375.6 482.7 L376.8 483.0 L377.0 482.6 L378.2 484.8 L378.5 487.0 L380.8 491.1 L380.6 494.2 L380.1 494.2 L380.0 493.6 L378.7 493.7 L378.5 492.9 L377.8 493.2 L376.9 492.7 L376.1 494.1 L374.7 493.3 L373.7 493.2 L372.7 494.4 L371.7 494.0 L370.6 494.8 L370.6 494.1 L369.6 494.4 L370.4 493.8 L370.3 492.8 L368.9 493.8 L366.0 494.3 L365.4 493.2 L364.0 493.0 L363.7 492.0 L363.0 491.4 L360.2 491.2 L358.5 490.3 L356.3 489.8 L355.0 488.9 L351.4 490.9 L350.0 489.8 L349.0 489.9 L348.0 488.5 L346.5 488.1 L346.8 487.0 L346.0 485.3 L347.2 483.5 L349.4 483.5 L350.4 482.0 L352.7 481.4 L353.1 480.4 L353.9 480.8 L354.4 480.1 L355.6 480.3 L355.5 479.6 L356.1 479.5 L356.1 477.9 L358.0 474.7Z M141.9 525.2 L142.0 527.4 L142.8 527.8 L143.0 529.0 L142.3 529.5 L142.4 530.7 L141.3 531.7 L142.3 532.9 L142.3 534.3 L145.1 534.4 L144.2 536.4 L144.6 538.2 L146.2 539.4 L146.3 539.0 L147.7 539.2 L147.9 538.5 L148.2 538.8 L148.8 538.2 L150.0 539.4 L150.4 538.1 L151.5 537.0 L150.8 535.4 L151.0 534.9 L151.8 533.7 L153.0 533.5 L153.4 534.5 L153.2 537.7 L153.9 537.9 L154.3 538.8 L154.9 538.6 L155.5 542.2 L157.2 542.5 L157.0 543.4 L158.4 543.3 L158.0 544.2 L158.6 544.8 L158.5 545.6 L158.1 546.3 L157.2 546.5 L157.8 549.2 L157.6 550.9 L156.8 552.4 L154.9 552.7 L155.3 555.2 L156.1 556.7 L154.9 557.1 L155.0 555.5 L152.8 554.2 L153.2 553.6 L152.2 554.4 L150.9 553.4 L150.6 553.8 L150.4 552.8 L147.4 551.0 L147.4 550.3 L146.5 550.2 L145.4 551.0 L146.2 551.4 L145.9 551.7 L144.5 551.4 L146.3 549.5 L145.7 548.9 L145.0 549.4 L145.4 548.3 L143.9 548.6 L144.1 547.8 L142.5 548.6 L142.0 548.4 L141.9 548.8 L141.0 548.9 L140.7 548.6 L140.0 549.5 L139.6 548.7 L138.0 550.3 L137.1 550.0 L137.2 549.5 L136.0 548.7 L135.8 549.2 L136.2 549.7 L135.3 549.7 L135.7 550.6 L135.3 550.3 L135.0 550.7 L134.4 549.5 L133.8 550.6 L134.4 549.2 L133.7 549.1 L134.0 548.5 L133.4 548.2 L133.5 548.8 L133.0 549.0 L133.2 549.7 L132.4 550.7 L132.6 551.2 L130.0 552.7 L129.6 552.2 L129.0 552.5 L129.5 552.0 L129.2 551.7 L128.7 552.3 L128.4 551.9 L127.5 552.3 L126.8 551.5 L127.3 550.7 L126.9 550.7 L127.2 549.9 L126.8 550.2 L126.1 549.6 L126.2 550.1 L124.9 548.3 L123.6 548.1 L123.3 547.5 L122.0 550.1 L120.1 551.5 L120.0 552.6 L119.5 552.6 L119.6 552.2 L119.3 552.3 L118.5 551.3 L119.8 551.4 L119.5 551.2 L119.6 547.3 L118.9 547.0 L118.0 545.3 L118.2 544.4 L119.2 544.3 L119.1 543.7 L120.1 542.6 L119.7 540.6 L118.1 538.8 L119.0 537.7 L118.8 536.6 L119.0 536.0 L119.8 536.8 L121.9 535.7 L122.9 535.9 L122.3 534.6 L120.7 534.5 L120.6 535.1 L119.9 535.0 L121.1 533.2 L122.5 534.4 L124.0 534.0 L125.2 534.6 L125.7 534.3 L126.5 536.0 L127.4 535.7 L127.7 535.1 L128.2 536.1 L128.5 535.3 L129.2 535.7 L130.9 535.8 L131.8 534.5 L132.4 534.8 L134.0 534.3 L134.2 533.8 L133.4 533.2 L134.0 533.5 L134.7 532.2 L135.3 532.1 L135.0 531.0 L135.4 530.2 L136.3 530.5 L137.5 529.4 L138.0 528.7 L138.0 527.5 L139.4 527.2 L139.0 526.9 L139.4 525.8 L140.3 525.8 L140.7 526.6 L140.6 526.2 L141.4 525.8 L141.2 525.4 L141.9 525.2Z M157.6 556.3 L156.5 553.8 L156.9 552.7 L157.4 552.9 L157.7 552.3 L159.2 553.0 L159.7 552.7 L160.3 554.1 L160.8 554.0 L161.1 554.8 L162.3 553.8 L163.2 553.8 L163.6 553.0 L164.4 553.4 L165.2 553.3 L163.3 554.6 L162.3 554.5 L162.0 555.0 L162.4 556.3 L161.6 556.0 L161.1 556.4 L161.3 555.5 L160.0 555.2 L159.8 554.7 L159.3 555.1 L159.6 555.8 L158.0 555.7 L157.6 556.3Z M390.4 413.5 L392.5 414.5 L393.5 414.5 L393.5 413.9 L394.1 413.7 L394.8 414.5 L396.1 414.8 L395.9 415.8 L396.5 416.6 L398.7 416.2 L398.8 415.8 L399.5 416.4 L400.1 416.1 L400.5 416.7 L401.6 416.7 L402.4 417.2 L402.1 419.1 L402.6 420.4 L403.6 421.2 L404.1 421.0 L405.5 421.6 L405.8 421.3 L404.7 420.7 L404.9 420.3 L406.6 420.8 L407.4 420.5 L407.3 417.3 L408.5 416.9 L409.4 417.2 L410.3 419.6 L411.1 419.9 L412.4 425.8 L413.0 437.0 L412.3 441.5 L412.4 442.0 L412.7 441.7 L412.1 442.6 L412.0 446.3 L411.4 447.7 L411.6 450.6 L410.7 452.0 L409.8 452.8 L409.1 452.4 L408.4 453.2 L406.8 453.6 L405.9 455.5 L401.0 453.6 L400.3 452.2 L399.8 452.1 L399.4 453.2 L400.3 454.7 L398.7 455.1 L397.9 456.4 L397.3 456.6 L396.6 457.5 L395.8 456.4 L394.0 455.7 L393.6 453.9 L392.5 453.6 L391.5 452.1 L390.0 451.6 L390.1 448.6 L388.8 448.6 L388.5 447.1 L387.2 445.9 L383.4 444.0 L381.5 443.5 L378.9 443.7 L377.4 444.7 L377.6 445.9 L376.3 445.6 L375.6 446.3 L373.3 446.7 L373.1 447.4 L372.0 447.6 L371.5 448.3 L370.7 448.2 L369.3 449.4 L367.1 449.7 L366.3 451.4 L365.7 451.3 L365.2 451.8 L364.0 451.7 L363.7 451.1 L360.5 450.7 L361.1 448.8 L360.8 447.8 L361.2 446.6 L360.5 444.1 L361.0 442.3 L360.0 440.6 L359.3 441.1 L358.3 439.5 L359.7 437.7 L359.8 436.0 L360.3 435.6 L360.2 434.0 L359.2 433.1 L359.9 431.7 L363.9 431.1 L365.0 431.5 L365.4 429.7 L365.8 429.6 L366.7 429.5 L367.2 430.0 L368.5 429.7 L369.8 430.2 L370.4 429.8 L369.3 424.7 L371.5 423.4 L371.4 422.6 L372.4 420.9 L374.8 418.7 L373.9 417.3 L373.0 417.5 L374.0 417.3 L374.8 418.6 L376.0 418.2 L376.8 419.3 L378.2 418.5 L378.8 419.1 L380.1 419.1 L380.3 418.5 L381.1 419.1 L382.0 421.1 L383.9 420.5 L385.8 422.2 L387.2 421.4 L389.3 421.9 L391.0 419.7 L390.0 418.7 L390.4 413.5Z M297.5 428.6 L298.5 427.7 L301.0 427.2 L303.0 426.3 L304.5 426.5 L305.0 427.0 L304.9 428.1 L305.5 429.4 L302.5 430.0 L302.0 432.2 L302.4 432.9 L302.8 432.8 L302.4 433.4 L302.9 433.6 L302.3 434.6 L301.8 434.5 L301.6 435.1 L299.5 434.5 L299.5 435.0 L298.0 435.5 L297.1 437.7 L295.9 438.2 L295.9 438.8 L295.4 438.9 L293.6 437.6 L294.0 436.9 L293.5 437.3 L292.9 437.0 L293.1 437.5 L292.7 437.2 L292.4 437.5 L293.1 438.0 L292.4 438.1 L291.5 440.2 L292.3 440.5 L292.1 441.5 L291.1 441.6 L291.5 442.4 L291.1 442.8 L292.0 443.0 L292.8 442.2 L293.6 442.5 L293.5 443.1 L294.1 443.2 L294.1 443.7 L294.8 443.9 L295.4 443.6 L295.9 442.0 L296.9 441.8 L296.6 444.3 L297.0 447.0 L296.8 447.3 L294.9 446.9 L294.5 447.7 L294.0 447.3 L293.3 447.5 L292.1 448.7 L291.0 452.5 L291.0 454.5 L289.3 455.9 L290.0 456.8 L290.4 457.7 L289.2 459.7 L289.5 461.4 L290.3 462.1 L289.6 463.7 L289.7 466.0 L288.9 466.8 L289.7 467.7 L290.1 469.2 L289.4 469.8 L289.7 471.4 L290.4 472.6 L291.5 473.3 L290.0 476.1 L289.0 476.5 L289.4 477.5 L288.8 479.2 L286.1 479.8 L285.8 478.9 L282.8 476.4 L281.5 476.7 L281.0 476.2 L280.0 477.0 L278.6 475.6 L277.2 475.8 L276.5 475.1 L276.3 473.4 L275.4 472.3 L274.4 472.0 L273.7 470.9 L275.3 468.8 L276.7 468.3 L278.6 466.5 L283.2 460.5 L285.8 456.4 L288.0 451.5 L288.5 449.1 L288.0 448.0 L288.5 446.8 L288.5 445.4 L287.8 444.9 L287.9 444.3 L287.1 443.3 L287.2 440.4 L286.7 439.8 L286.0 440.3 L285.5 439.8 L285.8 437.7 L287.3 434.8 L286.9 433.5 L287.4 432.5 L287.8 432.7 L287.9 431.9 L290.4 430.7 L292.0 430.5 L292.8 431.0 L297.5 428.6Z M293.7 442.3 L292.3 440.0 L293.0 440.3 L293.0 440.8 L293.5 440.2 L294.5 440.5 L294.3 440.0 L295.4 440.7 L296.3 439.5 L296.7 441.2 L295.9 441.6 L295.1 441.3 L294.5 442.1 L294.2 441.8 L293.7 442.3Z M273.7 470.9 L274.4 472.0 L275.4 472.3 L276.3 473.4 L276.5 475.1 L277.2 475.8 L278.6 475.6 L280.0 477.0 L281.0 476.2 L281.5 476.7 L282.8 476.4 L285.8 478.9 L286.1 479.8 L288.8 479.2 L289.1 479.9 L288.2 480.6 L288.0 482.5 L288.7 482.8 L288.8 484.0 L289.9 484.4 L289.8 485.2 L290.6 485.7 L291.2 487.7 L290.3 488.2 L290.0 489.9 L288.1 489.5 L287.7 490.0 L286.2 490.3 L285.8 489.4 L285.1 490.1 L284.4 489.7 L283.6 490.4 L282.2 490.0 L281.7 491.3 L281.1 490.4 L279.6 490.4 L278.0 489.5 L276.5 490.2 L276.4 492.4 L275.5 493.3 L275.7 493.8 L275.2 494.5 L272.4 492.7 L271.4 492.9 L270.9 493.9 L272.2 496.7 L272.0 497.8 L270.4 497.1 L270.2 499.1 L269.5 498.6 L269.2 499.1 L267.9 498.9 L267.3 500.3 L266.6 500.5 L265.4 499.2 L264.7 502.4 L264.0 503.4 L263.2 503.7 L262.9 503.1 L261.8 503.0 L261.6 504.0 L261.1 504.0 L260.2 505.1 L259.0 505.0 L258.5 505.4 L256.8 504.5 L253.5 503.9 L253.3 502.4 L252.5 502.2 L251.4 500.6 L251.8 499.2 L251.0 498.5 L251.3 497.6 L252.1 497.3 L251.6 498.3 L252.6 498.5 L252.5 497.4 L252.9 497.6 L252.8 499.3 L253.6 499.9 L254.8 499.8 L257.2 497.8 L257.5 498.7 L256.3 498.8 L256.7 499.3 L256.2 500.0 L254.9 499.9 L256.4 500.4 L257.0 500.4 L257.3 499.8 L258.9 500.3 L259.7 499.7 L260.2 498.4 L258.9 498.9 L258.9 498.2 L258.0 497.8 L258.7 497.1 L259.8 497.3 L260.0 498.1 L260.4 498.0 L260.2 497.6 L261.2 498.8 L262.3 498.5 L261.3 497.1 L262.4 497.5 L262.9 496.4 L262.8 496.0 L262.2 496.0 L262.3 495.3 L261.6 494.5 L262.5 494.8 L263.2 495.8 L264.3 495.3 L264.8 495.9 L265.5 495.0 L266.0 495.4 L266.5 495.2 L266.6 494.8 L266.0 494.2 L266.3 492.7 L266.2 492.1 L265.7 492.4 L265.6 491.8 L267.5 490.3 L268.3 492.4 L267.8 493.4 L268.3 494.2 L269.2 494.1 L269.9 489.9 L268.9 488.1 L266.7 485.7 L266.7 483.9 L265.6 482.1 L267.1 480.3 L267.6 478.0 L269.5 475.8 L269.9 474.1 L270.4 474.6 L270.2 472.4 L271.7 472.4 L273.7 470.9Z M179.3 544.8 L178.8 544.1 L179.4 543.5 L180.2 543.5 L180.2 542.4 L179.4 542.2 L179.8 541.9 L180.1 541.7 L179.9 541.2 L181.1 541.0 L182.1 542.5 L182.2 543.9 L179.3 544.8Z M181.5 548.0 L180.9 547.9 L181.2 546.3 L181.7 546.5 L181.1 545.4 L181.6 544.8 L182.4 544.9 L182.9 545.8 L183.7 545.5 L181.5 548.0Z M167.2 564.8 L168.6 564.3 L170.9 562.4 L172.0 560.4 L171.6 557.8 L172.1 556.5 L172.5 556.6 L171.9 555.8 L172.2 555.0 L172.8 555.3 L173.5 555.0 L173.7 551.7 L176.6 549.6 L178.3 549.4 L178.4 547.9 L177.3 547.5 L178.2 547.5 L178.8 546.6 L181.5 550.1 L182.5 553.0 L183.4 554.2 L184.1 554.3 L184.1 554.9 L184.3 554.3 L184.6 554.8 L185.5 554.4 L185.7 554.8 L185.7 554.4 L186.4 554.2 L186.5 554.5 L186.5 554.2 L188.1 553.9 L188.1 553.0 L188.3 553.6 L188.8 553.2 L188.5 552.9 L190.0 552.5 L190.6 553.1 L190.5 552.6 L191.0 553.1 L192.6 552.8 L195.6 553.7 L198.0 551.0 L200.4 552.1 L200.9 554.8 L200.4 555.3 L200.8 555.9 L200.0 557.1 L199.0 557.4 L198.1 557.1 L197.7 557.5 L196.8 557.0 L195.3 558.8 L192.9 558.4 L192.2 558.9 L191.1 558.5 L190.3 559.2 L188.8 558.5 L187.7 560.3 L186.4 559.8 L185.4 561.4 L185.0 563.0 L184.3 563.5 L184.2 564.6 L183.1 564.9 L182.9 566.1 L183.2 566.5 L182.3 567.7 L182.8 568.9 L182.1 569.5 L181.4 571.2 L179.7 571.6 L176.5 571.0 L175.3 571.7 L177.0 575.2 L178.2 576.3 L178.0 577.3 L175.1 578.5 L174.5 579.7 L174.6 581.0 L173.6 581.2 L172.3 583.5 L170.5 581.6 L170.1 581.8 L170.4 583.6 L171.5 584.9 L171.3 586.4 L171.9 587.3 L172.1 590.4 L171.2 590.8 L171.3 591.3 L169.6 591.7 L169.3 590.9 L169.7 590.4 L168.2 590.4 L168.8 591.0 L167.2 590.2 L166.9 590.5 L167.5 590.9 L166.7 591.4 L167.6 591.5 L166.5 592.1 L165.6 590.6 L166.6 590.5 L166.8 590.0 L165.9 589.4 L166.6 588.8 L166.7 589.3 L166.6 589.7 L168.3 589.9 L167.1 589.2 L166.6 587.7 L166.3 587.9 L166.1 586.5 L165.8 586.8 L165.2 586.5 L165.3 587.0 L164.0 586.2 L164.1 587.2 L163.6 587.7 L163.1 587.4 L163.6 587.2 L164.2 585.6 L164.7 586.3 L165.1 585.9 L165.2 586.2 L166.0 585.9 L166.2 586.2 L166.0 585.2 L165.9 585.7 L165.5 585.5 L165.5 584.9 L166.1 584.7 L165.1 583.7 L165.7 583.6 L165.8 584.1 L166.7 583.5 L164.9 583.2 L164.4 582.5 L164.6 582.0 L165.6 582.0 L164.3 580.5 L163.8 580.6 L164.2 580.3 L165.0 580.9 L165.3 580.5 L165.4 581.6 L166.0 581.4 L166.2 582.2 L166.4 581.5 L167.0 582.0 L166.8 581.2 L166.3 581.1 L166.7 581.1 L166.9 580.5 L168.3 580.2 L167.1 579.2 L167.8 578.4 L166.8 578.8 L166.0 578.2 L165.6 578.9 L166.0 577.6 L167.3 577.1 L167.2 576.7 L166.4 576.8 L166.3 576.3 L165.1 576.9 L164.5 576.4 L164.1 577.0 L162.7 576.4 L162.9 575.7 L164.1 575.1 L163.7 574.9 L164.1 574.1 L163.1 574.8 L162.9 574.0 L163.4 573.5 L162.9 572.8 L163.4 572.3 L163.7 572.6 L163.9 571.8 L163.0 571.9 L164.0 571.1 L163.1 571.2 L163.5 571.0 L163.2 570.6 L162.7 571.2 L162.1 570.1 L161.7 570.2 L162.0 570.7 L161.2 570.6 L161.0 571.4 L160.5 570.5 L160.0 571.5 L157.2 572.7 L156.3 573.5 L156.3 574.1 L154.9 574.5 L155.3 573.6 L154.6 573.5 L152.2 575.0 L155.3 572.4 L155.7 573.0 L155.8 572.4 L156.6 572.7 L156.4 571.7 L156.9 572.1 L156.9 571.4 L157.6 571.6 L157.6 571.1 L158.3 571.6 L158.8 570.8 L159.4 571.4 L159.3 570.5 L163.9 568.1 L165.6 565.5 L167.2 564.8Z M259.2 526.3 L259.7 526.4 L260.5 528.3 L263.3 529.2 L264.5 529.2 L265.5 527.4 L265.5 528.0 L267.0 528.1 L267.3 529.0 L268.1 529.3 L268.5 529.4 L269.3 528.2 L269.8 529.2 L269.3 529.5 L270.2 530.6 L269.6 531.4 L268.9 531.0 L269.9 532.0 L269.1 533.3 L269.2 534.1 L271.2 535.4 L272.4 535.0 L272.7 536.5 L274.2 536.2 L274.6 537.5 L273.9 539.1 L270.7 539.5 L269.9 541.0 L271.8 544.0 L270.8 544.5 L271.9 546.3 L270.8 548.6 L271.3 548.8 L271.0 551.2 L271.6 552.6 L270.9 552.6 L271.2 554.7 L268.7 554.2 L267.8 555.8 L265.8 556.4 L265.1 557.3 L265.6 558.4 L265.2 558.3 L265.2 558.8 L264.4 558.3 L264.2 559.5 L264.9 559.8 L264.6 560.6 L263.8 559.2 L262.7 558.7 L261.2 559.5 L259.1 558.7 L257.2 559.8 L257.2 558.8 L256.6 558.6 L257.1 556.7 L257.6 556.9 L257.7 555.7 L257.2 554.7 L256.4 554.6 L256.3 553.3 L254.7 552.2 L254.9 551.3 L255.8 550.7 L256.2 549.5 L257.1 549.1 L257.8 547.0 L258.6 546.9 L259.5 547.4 L260.2 546.7 L259.7 545.3 L258.5 544.7 L257.7 540.9 L258.5 540.3 L258.1 539.4 L258.7 538.4 L258.4 535.7 L257.6 534.9 L258.5 533.5 L257.6 532.6 L258.3 530.0 L258.2 529.2 L259.1 528.4 L259.2 526.3Z M186.3 472.3 L186.2 471.7 L185.8 471.9 L186.2 471.2 L184.4 470.3 L184.3 467.5 L185.0 467.8 L184.7 467.0 L185.7 466.5 L185.5 466.1 L186.6 466.1 L187.0 465.4 L188.9 467.1 L190.3 468.5 L189.8 470.8 L188.9 471.1 L189.1 470.1 L188.8 470.8 L188.0 470.9 L188.8 471.1 L189.0 472.1 L187.5 471.6 L187.5 472.0 L187.2 471.3 L187.2 472.0 L186.3 472.3Z M179.1 476.5 L177.6 475.5 L177.6 474.9 L178.6 473.6 L179.3 474.0 L179.5 472.9 L180.7 473.3 L181.1 472.8 L181.4 472.9 L181.8 472.9 L181.6 473.4 L180.3 474.0 L180.8 474.9 L180.4 475.8 L179.3 475.2 L179.3 474.0 L178.9 474.8 L178.5 474.6 L179.1 476.5Z M181.1 476.7 L181.5 475.5 L181.0 474.3 L181.5 474.3 L181.5 473.8 L181.7 474.5 L181.8 473.7 L182.4 473.7 L183.1 474.3 L182.6 475.0 L183.6 475.4 L182.5 475.2 L182.6 475.7 L182.0 475.4 L182.2 476.2 L181.1 476.7Z M186.6 494.9 L185.9 495.0 L185.3 495.7 L186.0 497.4 L188.4 499.2 L189.0 500.3 L189.1 501.5 L188.3 502.5 L188.2 503.5 L188.8 505.4 L187.3 505.6 L184.2 507.0 L184.3 507.6 L185.1 507.7 L185.5 508.9 L184.2 509.9 L183.9 512.3 L182.7 511.9 L180.8 512.5 L179.5 511.2 L178.4 512.1 L177.2 511.6 L176.8 511.0 L176.1 511.0 L174.8 512.5 L175.1 513.0 L172.5 515.5 L172.5 516.2 L170.7 516.4 L169.3 518.0 L171.2 519.0 L171.5 520.2 L171.2 520.4 L170.6 520.1 L170.1 520.7 L168.8 520.3 L166.5 522.0 L164.1 521.7 L163.5 520.9 L162.4 522.4 L161.7 521.6 L160.7 521.9 L160.1 521.5 L159.6 522.4 L159.0 521.5 L157.9 521.2 L157.4 523.3 L154.7 524.7 L155.6 525.7 L154.4 528.2 L154.7 529.4 L153.5 531.0 L152.4 531.5 L152.1 532.2 L152.8 532.6 L153.1 533.5 L151.8 533.7 L151.0 534.9 L150.8 535.4 L151.5 537.0 L150.4 538.1 L150.0 539.4 L148.8 538.2 L147.4 539.3 L145.9 539.3 L145.3 538.8 L144.6 538.0 L144.2 536.4 L145.1 534.4 L142.3 534.3 L142.3 532.9 L141.3 531.7 L142.4 530.7 L142.3 529.5 L143.0 529.0 L142.8 527.8 L142.0 527.4 L141.9 525.2 L143.5 525.5 L145.7 524.8 L147.1 523.5 L146.9 522.7 L147.7 522.6 L147.8 521.9 L148.6 521.6 L150.5 520.1 L151.2 519.0 L151.0 518.6 L151.4 518.5 L151.3 518.8 L151.8 518.2 L152.4 518.6 L152.7 517.3 L153.0 517.3 L152.9 516.9 L154.0 515.6 L157.6 512.8 L159.7 512.0 L160.3 510.6 L160.7 510.7 L160.5 510.4 L161.9 509.5 L161.7 508.8 L162.3 508.4 L162.7 507.2 L166.2 504.9 L168.8 503.9 L169.9 502.1 L170.1 500.7 L170.0 499.7 L168.6 499.0 L168.8 498.4 L170.4 498.3 L170.4 497.9 L172.3 498.1 L172.5 497.8 L171.6 497.2 L173.7 496.8 L175.6 495.8 L178.5 495.9 L178.6 494.8 L180.3 495.0 L180.4 494.4 L181.2 494.2 L180.9 493.6 L182.3 493.7 L182.1 492.7 L183.1 493.8 L183.5 493.6 L183.9 494.4 L184.2 494.0 L185.1 494.3 L185.1 493.7 L185.2 494.2 L185.8 493.7 L186.4 494.1 L188.4 494.0 L189.0 494.4 L186.6 494.9Z M426.7 326.3 L426.8 325.1 L429.6 323.6 L433.6 330.4 L434.2 332.3 L433.4 332.4 L433.2 333.1 L433.6 333.4 L433.0 333.4 L434.7 334.2 L435.4 335.2 L434.5 335.6 L434.1 337.3 L436.5 340.2 L437.3 340.2 L437.8 341.1 L438.1 342.3 L437.5 342.8 L437.5 343.6 L438.4 345.0 L439.0 347.3 L438.9 348.4 L439.5 348.9 L439.0 349.5 L439.4 349.8 L438.5 350.6 L439.0 350.9 L438.5 352.0 L438.9 352.2 L438.6 353.5 L438.9 353.7 L438.4 353.9 L438.6 354.5 L437.9 355.7 L438.2 355.9 L440.2 353.4 L440.2 356.3 L441.1 356.4 L441.6 357.4 L441.2 358.4 L440.5 358.1 L439.8 360.0 L438.8 359.8 L438.2 360.3 L438.9 361.4 L441.0 359.8 L441.3 360.3 L440.7 361.2 L440.8 362.0 L440.4 362.3 L439.8 361.9 L439.9 362.3 L439.2 362.5 L438.9 361.8 L437.8 363.3 L438.1 363.8 L438.7 363.7 L438.4 364.4 L437.9 364.7 L437.1 364.4 L436.7 365.1 L437.2 365.5 L439.5 364.6 L439.0 365.8 L436.4 366.3 L437.5 367.0 L437.6 367.6 L436.4 367.4 L436.9 368.0 L436.5 368.4 L437.4 368.7 L438.8 368.4 L438.1 368.7 L438.2 369.5 L437.5 369.3 L436.9 369.9 L436.4 369.8 L436.5 370.2 L435.9 369.8 L435.8 370.4 L437.5 370.9 L436.4 371.8 L435.0 372.0 L436.0 372.6 L436.1 373.2 L436.9 373.1 L437.5 373.7 L436.4 374.4 L434.4 373.2 L434.3 374.1 L434.7 374.7 L436.2 375.1 L434.4 375.3 L435.6 376.4 L434.1 376.5 L433.9 375.8 L432.8 376.7 L432.1 376.6 L432.2 375.2 L431.7 374.9 L431.4 376.4 L432.0 376.7 L432.4 377.5 L432.3 377.9 L431.4 377.4 L431.6 378.0 L431.0 378.4 L432.0 379.1 L431.3 379.5 L430.2 378.1 L430.6 377.3 L430.1 377.0 L428.9 377.2 L429.1 378.3 L427.3 377.3 L425.0 377.1 L425.1 380.2 L423.9 381.6 L424.4 382.3 L423.9 383.0 L424.2 383.9 L423.3 384.0 L423.6 385.0 L422.8 385.5 L422.9 384.9 L422.3 384.3 L419.9 383.4 L419.7 384.5 L418.8 384.3 L418.3 385.6 L417.2 386.0 L416.1 384.6 L415.8 384.9 L414.9 384.4 L414.9 383.5 L413.9 383.1 L413.9 382.6 L414.3 382.7 L415.0 382.0 L414.8 381.1 L413.5 380.7 L410.4 381.1 L409.5 379.8 L407.3 378.9 L405.6 377.6 L404.1 377.7 L403.8 376.2 L405.1 374.1 L404.8 373.4 L403.4 373.0 L403.5 371.8 L403.9 371.6 L403.3 371.0 L404.0 370.0 L404.9 369.6 L403.7 368.9 L403.6 368.3 L404.3 367.4 L402.2 366.0 L402.2 365.2 L401.5 364.9 L401.8 363.4 L400.9 361.8 L400.3 361.6 L400.4 360.7 L401.1 360.5 L401.1 359.2 L402.3 358.4 L402.0 357.7 L402.7 356.4 L402.4 355.2 L404.3 353.9 L405.0 352.2 L405.0 350.8 L403.6 349.0 L404.4 348.6 L405.7 346.8 L403.9 345.7 L403.7 344.2 L405.0 343.5 L405.8 344.2 L406.5 344.0 L405.6 340.8 L405.4 336.6 L406.4 335.4 L406.0 334.5 L406.4 333.5 L405.8 332.9 L406.7 332.2 L406.8 331.4 L408.1 331.0 L408.5 330.2 L409.2 331.3 L410.6 331.3 L412.8 330.1 L412.7 329.2 L416.0 328.1 L419.0 326.0 L420.0 327.6 L420.7 327.4 L421.3 326.3 L421.6 326.7 L422.6 326.1 L423.7 326.1 L425.4 327.2 L426.7 326.3Z M219.5 493.8 L221.0 495.8 L220.8 497.6 L221.3 498.0 L221.6 500.3 L222.8 501.0 L222.6 502.7 L223.8 503.6 L223.5 504.7 L223.9 506.5 L222.4 507.9 L221.6 508.2 L220.4 507.3 L218.3 509.0 L217.2 509.2 L216.6 508.7 L214.6 509.4 L214.0 510.1 L213.4 509.1 L213.7 507.8 L212.9 507.5 L213.3 506.7 L213.0 506.0 L211.7 504.9 L210.9 505.2 L209.2 504.8 L208.9 504.5 L209.3 503.2 L206.9 503.7 L206.7 504.7 L204.9 505.1 L205.0 505.9 L204.0 506.7 L203.0 505.0 L201.4 504.0 L199.5 504.0 L197.1 502.9 L196.1 506.5 L194.5 507.1 L195.1 508.8 L194.4 508.4 L192.9 509.1 L191.4 508.7 L191.8 510.9 L189.4 511.8 L188.6 511.5 L188.3 512.6 L187.7 513.1 L187.1 512.3 L186.5 512.7 L183.8 512.5 L184.2 509.9 L185.5 508.9 L185.1 507.7 L184.3 507.6 L184.2 507.0 L187.3 505.6 L188.8 505.4 L188.2 503.5 L188.3 502.5 L189.1 501.5 L189.0 500.3 L188.4 499.2 L186.0 497.4 L185.3 495.7 L185.9 495.0 L187.2 494.9 L186.7 495.4 L187.3 496.8 L188.7 497.9 L191.1 498.6 L192.0 498.4 L192.6 497.2 L196.1 496.0 L199.1 497.0 L202.1 497.3 L206.9 497.1 L207.5 496.6 L208.7 496.7 L208.9 496.2 L209.3 496.9 L211.0 496.9 L215.9 496.0 L217.2 495.2 L217.3 494.7 L218.4 494.6 L218.6 494.1 L219.1 494.3 L219.5 493.8Z M222.5 546.0 L224.4 545.4 L226.4 545.6 L226.3 545.1 L226.7 545.0 L226.7 546.3 L228.4 547.2 L227.4 549.4 L227.1 551.4 L227.5 551.6 L227.4 551.9 L226.9 551.8 L227.3 553.1 L227.0 553.4 L227.7 554.0 L227.5 554.5 L228.3 554.1 L228.3 553.5 L229.3 555.3 L230.2 555.8 L230.5 556.7 L229.6 558.4 L229.0 558.3 L229.2 558.5 L228.5 558.6 L228.3 559.2 L228.8 558.9 L228.7 559.7 L230.8 559.6 L229.8 560.2 L231.8 560.1 L228.7 562.0 L228.1 561.8 L227.6 562.5 L226.7 562.5 L226.5 563.7 L226.3 563.2 L225.9 563.5 L225.9 564.1 L225.1 564.8 L222.8 566.1 L221.6 566.3 L220.6 567.4 L221.4 567.5 L220.6 568.5 L219.8 568.9 L220.7 569.1 L219.2 569.2 L219.3 570.3 L218.4 569.7 L217.1 570.0 L216.5 569.4 L215.8 569.6 L214.4 567.0 L215.4 566.3 L215.1 565.0 L213.6 564.5 L211.7 564.6 L212.0 563.3 L210.9 559.5 L209.8 559.7 L209.5 559.0 L208.8 559.2 L208.2 560.5 L207.4 560.7 L206.2 560.2 L205.2 558.7 L202.5 558.9 L202.3 558.4 L200.5 558.0 L200.0 557.0 L200.8 555.9 L200.4 555.5 L200.9 554.8 L200.4 552.3 L201.6 552.0 L201.9 551.2 L203.3 550.0 L204.4 550.2 L204.9 549.3 L206.9 549.3 L207.9 548.8 L208.9 550.4 L209.7 550.4 L210.5 550.0 L211.2 548.8 L213.3 548.9 L213.9 547.2 L214.8 546.8 L217.3 546.7 L218.4 547.2 L219.7 547.2 L219.9 546.7 L221.7 547.8 L222.3 547.4 L222.5 546.0Z M99.0 619.2 L97.6 617.8 L97.7 616.7 L96.9 615.8 L97.8 615.1 L97.3 614.9 L97.4 614.5 L98.3 614.6 L98.9 615.3 L98.5 614.5 L98.8 614.1 L99.0 614.7 L99.4 614.1 L100.1 615.3 L99.7 616.5 L100.3 616.3 L100.4 616.9 L99.3 617.6 L99.5 618.2 L99.0 619.2Z M111.6 616.2 L112.1 616.2 L112.5 617.3 L113.3 617.6 L113.4 618.1 L115.4 619.5 L114.9 621.0 L117.1 622.8 L117.8 625.2 L119.8 625.9 L120.7 627.6 L121.2 627.7 L120.1 629.2 L120.1 630.2 L121.3 630.7 L121.8 631.4 L123.4 631.7 L123.1 632.7 L124.2 632.9 L124.6 635.9 L125.4 637.2 L126.2 636.2 L127.6 637.5 L128.7 637.1 L129.4 637.7 L129.9 639.4 L129.4 640.2 L129.8 641.8 L128.9 642.3 L128.7 643.7 L127.2 643.1 L125.7 644.3 L124.6 646.1 L124.6 647.4 L127.2 648.4 L127.1 649.1 L126.3 649.9 L126.4 650.6 L127.7 650.1 L127.8 650.5 L126.1 652.2 L124.7 652.1 L124.3 653.5 L123.8 653.9 L124.1 654.3 L123.4 654.3 L123.6 654.9 L123.1 655.4 L120.5 656.9 L118.8 657.0 L117.3 658.2 L116.9 658.0 L116.0 658.5 L116.0 659.2 L115.1 659.3 L115.0 660.1 L114.7 659.8 L114.4 660.4 L114.9 658.2 L114.2 657.6 L116.9 655.1 L117.4 653.6 L117.0 652.5 L118.0 650.9 L118.3 647.9 L116.9 644.7 L115.2 643.1 L115.1 639.6 L114.6 640.0 L114.5 639.7 L113.3 639.9 L112.0 638.2 L113.0 637.1 L114.5 636.9 L115.6 637.9 L115.7 639.4 L115.4 639.6 L117.1 639.5 L118.7 636.1 L117.8 634.3 L116.2 634.1 L115.9 633.4 L114.7 633.0 L112.8 633.9 L112.4 634.8 L112.7 635.8 L112.3 636.2 L111.1 638.0 L111.0 639.8 L110.7 639.7 L110.2 640.6 L110.3 641.2 L109.9 641.4 L110.3 641.5 L110.3 642.1 L109.8 641.7 L109.8 642.3 L110.3 642.6 L109.8 642.8 L109.9 643.6 L110.5 645.4 L111.1 645.8 L110.7 645.7 L111.6 648.4 L113.1 649.9 L114.4 650.3 L113.9 651.2 L114.1 652.1 L113.4 652.3 L113.7 653.0 L112.4 653.5 L112.2 654.3 L111.2 653.4 L110.2 653.9 L109.8 653.4 L109.8 652.1 L108.5 650.7 L105.3 650.5 L103.4 649.8 L103.1 650.6 L101.9 650.1 L101.2 650.4 L101.6 649.7 L101.2 649.5 L101.6 649.3 L101.2 648.9 L100.8 649.2 L100.7 648.6 L101.4 648.1 L100.0 647.6 L101.0 646.8 L98.7 644.3 L97.9 644.2 L98.2 643.8 L98.8 644.2 L99.4 643.3 L99.8 644.0 L100.3 644.4 L100.4 643.7 L100.4 644.4 L101.4 644.9 L102.8 643.9 L104.4 639.2 L103.9 635.4 L103.4 635.2 L102.6 633.6 L102.0 633.4 L102.0 632.6 L100.8 631.7 L100.0 631.9 L99.4 630.2 L101.0 625.9 L100.3 623.1 L99.5 622.9 L100.4 620.5 L100.0 619.5 L99.7 619.9 L99.4 619.7 L99.5 618.7 L100.9 617.9 L102.0 618.3 L102.1 617.9 L102.7 618.7 L103.4 618.7 L104.6 617.8 L104.8 616.6 L106.1 618.4 L107.6 618.7 L108.2 618.4 L108.2 617.8 L110.1 617.9 L110.1 617.5 L111.3 617.3 L111.6 616.2Z M90.8 629.6 L90.8 628.9 L90.4 628.8 L90.6 628.4 L90.0 628.5 L89.9 627.7 L90.6 627.4 L90.1 627.5 L89.9 627.0 L89.7 628.2 L89.2 627.7 L89.7 626.5 L90.5 626.7 L91.9 628.1 L91.8 627.1 L92.5 627.3 L92.4 628.9 L91.7 628.7 L90.8 629.6Z M86.3 636.0 L86.1 635.5 L85.6 636.0 L84.9 635.5 L84.7 634.6 L85.4 634.4 L85.8 632.5 L88.0 631.7 L88.1 631.2 L88.2 629.8 L88.8 630.2 L88.8 630.9 L87.9 632.7 L87.4 632.5 L87.0 633.0 L87.1 633.6 L86.6 634.3 L87.0 634.8 L86.3 636.0Z M368.6 391.3 L370.1 392.4 L373.7 393.6 L373.3 397.4 L373.8 397.4 L374.7 398.7 L377.5 399.4 L379.0 401.3 L379.1 401.9 L377.9 403.5 L375.8 404.9 L373.2 404.4 L372.8 405.6 L373.1 407.6 L372.6 409.0 L373.1 409.1 L373.2 409.8 L372.1 410.6 L371.3 414.8 L372.3 416.9 L373.0 417.5 L373.9 417.3 L374.8 418.7 L372.4 420.9 L371.4 422.6 L371.5 423.4 L369.3 424.7 L370.4 429.8 L369.8 430.2 L368.5 429.7 L367.2 430.0 L366.7 429.5 L365.8 429.6 L365.4 429.7 L365.0 431.5 L363.9 431.1 L359.9 431.7 L359.2 433.1 L360.2 434.0 L360.3 435.6 L359.8 436.0 L359.7 437.7 L358.3 439.5 L359.3 441.1 L360.0 440.6 L361.0 442.3 L360.5 444.1 L361.2 446.6 L360.8 450.5 L360.4 449.8 L359.0 449.6 L358.7 448.3 L356.5 446.0 L356.3 447.5 L355.1 448.6 L352.7 448.8 L353.1 452.1 L352.0 451.9 L351.5 452.3 L351.7 454.2 L349.6 454.9 L348.6 454.6 L348.8 456.3 L347.7 457.3 L345.9 456.5 L345.5 457.4 L345.0 457.4 L344.2 455.7 L344.9 454.8 L344.5 454.3 L344.8 453.0 L342.9 452.0 L342.7 451.2 L341.8 450.8 L341.6 448.1 L341.0 446.8 L339.8 446.4 L336.0 447.5 L334.6 450.2 L333.8 450.0 L333.3 450.5 L333.0 452.9 L332.5 453.0 L332.0 452.0 L330.8 451.9 L329.4 452.8 L328.0 452.6 L326.2 454.3 L324.7 453.3 L325.5 451.4 L325.0 450.5 L323.6 450.1 L323.5 450.5 L322.3 449.8 L320.7 449.8 L320.5 450.7 L321.0 451.7 L319.7 453.8 L317.7 455.3 L316.7 453.0 L316.1 448.6 L314.8 448.3 L313.8 447.2 L321.8 444.6 L324.3 442.7 L325.9 442.1 L327.3 440.6 L328.7 441.1 L330.7 440.9 L331.6 440.5 L331.8 439.5 L331.6 440.4 L337.0 435.4 L340.4 433.6 L342.2 429.7 L344.9 427.1 L345.9 425.4 L347.0 421.0 L348.4 417.8 L355.0 412.9 L359.7 411.6 L363.8 407.6 L365.3 405.0 L366.0 402.8 L366.1 397.0 L368.6 391.3Z M331.1 417.5 L329.9 416.5 L331.8 415.7 L332.3 414.5 L332.2 413.2 L333.8 411.6 L332.6 410.0 L331.8 410.1 L331.2 411.5 L330.5 410.9 L330.2 409.3 L330.7 409.1 L330.7 407.1 L332.1 405.3 L333.1 402.9 L334.5 402.2 L335.3 401.0 L336.4 400.6 L337.0 398.5 L338.8 398.5 L338.0 402.9 L336.8 405.0 L336.4 407.2 L337.8 408.2 L340.1 407.3 L340.5 408.2 L338.4 413.4 L334.5 416.5 L332.8 416.7 L331.1 417.5Z M197.7 557.5 L198.1 557.1 L199.0 557.4 L199.5 557.0 L200.5 558.0 L202.3 558.4 L202.5 558.9 L205.2 558.7 L206.2 560.2 L207.4 560.7 L208.2 560.5 L208.8 559.2 L209.5 559.0 L209.8 559.7 L210.9 559.5 L212.0 563.3 L211.7 564.6 L213.6 564.5 L215.1 565.0 L215.4 566.3 L214.4 567.0 L215.8 569.6 L219.1 570.0 L216.3 575.8 L215.6 581.1 L214.4 579.3 L213.5 579.3 L213.3 578.1 L211.2 576.2 L211.1 574.9 L209.0 573.7 L208.3 572.0 L204.9 570.8 L203.4 570.8 L202.2 569.9 L198.5 570.4 L197.4 571.1 L197.3 569.2 L196.9 570.4 L197.7 571.3 L193.6 573.3 L193.4 572.8 L192.6 572.9 L192.9 573.4 L191.3 573.9 L191.7 574.3 L191.9 573.7 L192.2 574.2 L192.6 573.7 L192.8 574.1 L193.2 573.2 L193.6 573.7 L193.9 573.2 L194.5 573.5 L194.4 573.9 L193.1 574.2 L192.9 574.7 L191.0 574.6 L190.4 576.2 L190.5 575.4 L189.5 575.1 L189.9 574.8 L189.5 574.3 L189.6 574.9 L188.6 575.7 L188.8 576.7 L187.8 577.2 L188.7 577.8 L188.1 578.3 L188.8 579.7 L188.4 580.0 L188.6 580.9 L188.1 581.2 L188.2 581.9 L187.3 582.4 L187.7 583.5 L187.3 583.7 L187.2 583.0 L186.6 583.2 L185.4 585.5 L184.4 586.2 L184.1 587.4 L184.0 588.2 L182.5 587.6 L181.6 588.4 L181.1 590.7 L181.7 593.3 L181.2 594.0 L179.9 594.2 L180.1 595.8 L181.5 596.8 L182.1 599.2 L180.5 598.9 L180.6 598.3 L180.1 597.6 L180.6 597.1 L179.9 597.6 L179.6 596.8 L179.1 597.0 L178.0 596.6 L177.7 597.4 L177.4 596.5 L175.5 598.0 L174.8 597.5 L174.4 597.8 L173.0 596.1 L170.7 597.3 L171.1 596.4 L170.6 596.0 L171.4 595.9 L171.1 595.2 L171.9 594.4 L171.4 594.0 L172.5 592.8 L173.3 593.0 L172.8 592.5 L173.2 592.4 L172.8 591.3 L172.6 591.6 L172.5 591.2 L171.3 591.3 L171.2 590.8 L172.0 590.7 L172.3 589.5 L171.8 587.1 L171.3 586.4 L171.4 584.5 L170.4 583.6 L170.1 581.8 L170.5 581.6 L172.3 583.5 L173.6 581.2 L174.6 581.0 L174.5 579.7 L175.1 578.5 L178.0 577.3 L178.2 576.3 L177.0 575.2 L175.3 571.7 L176.5 571.0 L179.7 571.6 L181.4 571.2 L182.1 569.5 L182.8 568.9 L182.3 567.7 L183.2 566.5 L182.9 566.1 L183.1 564.9 L184.2 564.6 L184.3 563.5 L185.0 563.0 L185.4 561.4 L186.4 559.8 L187.7 560.3 L188.8 558.5 L190.3 559.2 L191.1 558.5 L192.2 558.9 L192.9 558.4 L195.2 558.8 L196.4 557.1 L197.0 557.0 L197.7 557.5Z M137.9 595.5 L139.6 596.3 L140.4 595.6 L143.8 595.8 L144.6 593.6 L145.4 593.4 L146.2 594.1 L148.1 594.2 L147.8 597.3 L149.0 597.0 L148.2 597.5 L148.4 598.1 L147.9 598.0 L148.0 598.9 L147.2 598.4 L146.2 600.0 L145.9 599.5 L145.5 600.7 L145.1 600.6 L145.7 601.0 L145.2 602.2 L143.9 602.7 L143.2 604.2 L143.3 605.6 L144.1 605.2 L144.0 605.8 L144.5 606.2 L143.6 607.0 L142.5 606.5 L142.5 607.8 L142.1 608.1 L142.7 607.7 L142.9 608.2 L143.0 607.6 L143.1 608.4 L142.4 608.5 L143.4 608.7 L142.1 609.3 L141.7 611.6 L141.2 611.8 L140.5 613.6 L137.3 627.1 L137.8 627.1 L137.3 627.3 L137.0 628.9 L137.0 630.8 L138.0 632.1 L137.2 634.9 L137.5 635.7 L137.0 635.9 L137.6 637.2 L135.9 639.1 L136.0 640.0 L135.6 639.5 L135.3 640.2 L135.2 642.1 L134.8 641.8 L135.3 643.1 L134.6 643.6 L134.9 645.1 L133.8 646.3 L134.3 647.3 L133.4 647.3 L133.1 646.5 L131.3 646.6 L131.1 645.0 L130.7 645.1 L130.0 644.0 L129.1 644.1 L128.7 643.7 L128.9 642.3 L129.8 641.8 L129.4 640.2 L129.9 639.4 L129.4 637.7 L128.7 637.1 L127.3 637.4 L126.2 636.2 L125.4 637.2 L124.6 635.9 L124.2 632.9 L123.1 632.7 L123.4 631.7 L121.8 631.4 L121.3 630.7 L120.1 630.2 L120.1 629.2 L121.2 627.7 L120.7 627.6 L119.8 625.9 L117.8 625.2 L117.1 622.8 L114.9 621.1 L114.9 620.6 L115.8 619.2 L116.0 619.6 L118.3 619.8 L118.8 619.4 L119.4 619.7 L120.7 618.5 L121.6 619.2 L122.7 619.0 L123.9 617.1 L125.2 617.9 L126.7 617.8 L126.4 616.2 L124.7 614.2 L124.9 613.0 L125.7 613.2 L126.6 611.5 L125.5 610.4 L125.3 608.6 L124.6 608.5 L123.9 607.3 L123.6 604.5 L124.0 604.3 L123.7 603.4 L124.4 603.0 L124.5 602.1 L126.4 602.1 L126.6 599.9 L127.3 598.7 L128.3 598.9 L128.4 597.5 L129.9 596.3 L129.9 594.9 L130.8 593.3 L133.0 593.1 L133.7 594.3 L135.3 594.0 L136.9 593.1 L138.2 594.6 L137.9 595.5Z M358.5 497.4 L359.4 497.5 L359.9 498.4 L360.9 498.4 L362.1 500.1 L362.9 499.7 L366.3 500.9 L368.4 504.0 L368.9 504.0 L368.5 501.3 L369.0 501.0 L369.0 501.9 L369.5 501.4 L367.8 500.0 L368.2 499.5 L369.2 500.3 L370.0 498.9 L374.1 501.1 L374.5 502.0 L375.2 502.4 L375.2 503.0 L376.8 502.8 L377.8 503.5 L377.9 504.1 L377.4 504.1 L376.7 503.2 L377.1 504.0 L376.7 504.1 L376.7 503.6 L376.2 504.4 L375.9 503.8 L376.1 504.5 L375.8 504.6 L375.8 504.1 L375.1 505.0 L374.9 504.6 L374.7 505.4 L373.2 505.6 L373.3 506.1 L374.2 506.2 L374.1 506.5 L374.5 506.2 L374.5 506.9 L375.0 506.6 L374.4 508.0 L373.3 507.6 L373.7 507.9 L373.0 508.2 L373.3 508.7 L373.9 508.5 L374.0 510.2 L373.0 510.5 L373.4 510.9 L373.4 510.6 L374.2 510.7 L373.3 511.7 L374.0 512.3 L374.2 512.1 L374.5 511.7 L375.1 513.0 L376.3 513.1 L376.7 513.6 L376.2 514.1 L375.9 513.8 L376.1 515.1 L375.0 515.2 L374.1 516.0 L374.8 517.7 L372.8 517.6 L372.8 516.8 L373.3 516.8 L372.5 515.6 L373.3 514.8 L371.8 513.4 L371.5 511.9 L370.5 511.3 L368.8 511.6 L368.8 511.1 L367.7 510.8 L364.5 510.9 L362.1 511.6 L359.2 513.3 L359.0 515.6 L359.7 517.0 L355.8 516.5 L355.7 515.6 L354.6 514.6 L354.2 513.3 L354.2 512.4 L355.0 511.4 L355.4 509.9 L354.9 507.3 L352.4 507.1 L352.4 506.8 L353.0 505.4 L355.5 504.3 L356.1 503.3 L357.2 503.2 L358.0 502.3 L358.5 501.4 L358.6 499.4 L358.1 498.0 L358.5 497.4Z"/><g id="lines"></g><g id="peaks"></g><g id="labels"></g></svg></div>
+    <div>
+      <p class="q" id="q">この山脈・山地の名前は？</p>
+      <div class="choices" id="choices"></div>
+    </div>
+    <p class="fb" id="fb" role="status"></p>
+  </section>
+  <section id="result" hidden>
+    <div class="card result">
+      <div class="big"><span id="rScore">0</span><small>点</small></div>
+      <p class="best" id="rBest"></p>
+      <p class="best" id="rCoin"></p>
+      <p class="conq" id="rConq" hidden></p>
+      <div class="miss" id="rAch" hidden><h2>実績を達成！</h2><ul id="rAchList"></ul></div>
+      <dl class="stats">
+        <div><dt>正解</dt><dd id="rRiv">0/5</dd></div>
+        <div><dt>最大コンボ</dt><dd id="rCombo">0</dd></div>
+        <div><dt>コイン</dt><dd id="rCoinN">0</dd></div>
+      </dl>
+      <div class="rank"><h2>ハイスコア</h2><ol id="rRank"></ol></div>
+      <div class="miss" id="rMiss" hidden><h2>まちがえたところ</h2><ul id="rMissList"></ul></div>
+      <button class="again" id="again" type="button">もう一度</button>
+      <button class="tool" id="toConq" type="button" style="align-self:center">制覇マップを見る</button>
+      <button class="tool" id="toMenu" type="button" style="align-self:center">メニューへ</button>
+    </div>
+  </section>
+  <p class="note">試作ページです。まちがえた場所は次から出やすく、前回正解した場所は次に少し出にくくなります。音は、最初にどこかをさわると鳴ります。地図は地球地図日本（国土地理院）の都道府県データをもとに作者が作成した略図で、山脈・山地の線と山の位置はおおよそです。</p>
+</main>
+<script>
+(function(){
+  var DATA={"M":[{"key":"hidaka","name":"日高山脈","yomi":"ひだかさんみゃく","kind":"line","region":"hokkaido","lv1":true,"pts":[[458.0,224.6],[459.4,238.4],[465.2,251.5],[471.0,264.0],[473.7,270.0]],"x":465.2,"y":251.5,"features":[]},{"key":"kitami","name":"北見山地","yomi":"きたみさんち","kind":"line","region":"hokkaido","lv1":true,"pts":[[443.0,152.7],[457.9,168.1],[468.3,183.3],[474.4,196.5]],"x":463.1,"y":175.7,"features":[]},{"key":"teshio","name":"天塩山地","yomi":"てしおさんち","kind":"line","region":"hokkaido","lv1":true,"pts":[[432.9,154.1],[435.5,170.9],[437.0,187.6]],"x":435.5,"y":170.9,"features":[]},{"key":"ishikari","name":"石狩山地","yomi":"いしかりさんち","kind":"line","region":"hokkaido","lv1":true,"pts":[[466.3,201.7],[461.2,208.2],[456.7,215.3]],"x":461.2,"y":208.2,"features":[]},{"key":"yubari","name":"夕張山地","yomi":"ゆうばりさんち","kind":"line","region":"hokkaido","lv1":true,"pts":[[442.7,213.7],[444.3,223.0],[443.0,232.1]],"x":444.3,"y":223.0,"features":[]},{"key":"ou","name":"奥羽山脈","yomi":"おううさんみゃく","kind":"line","region":"tohoku","lv1":true,"pts":[[406.5,308.2],[406.2,324.8],[405.6,341.0],[404.5,361.7],[404.2,377.9],[396.4,398.3],[389.6,422.0],[381.8,444.9]],"x":404.4,"y":369.8,"features":[]},{"key":"kitakami","name":"北上高地","yomi":"きたかみこうち","kind":"line","region":"tohoku","lv1":true,"pts":[[427.3,331.2],[427.6,347.9],[426.4,362.6],[422.9,379.1]],"x":427.0,"y":355.2,"features":[]},{"key":"abukuma","name":"阿武隈高地","yomi":"あぶくまこうち","kind":"line","region":"tohoku","lv1":true,"pts":[[404.0,417.1],[402.3,433.6],[400.2,448.3],[398.1,460.4]],"x":401.2,"y":441.0,"features":[]},{"key":"dewa","name":"出羽山地","yomi":"でわさんち","kind":"line","region":"tohoku","lv1":true,"pts":[[387.1,335.1],[386.3,351.7],[382.8,368.1],[377.3,388.2]],"x":384.6,"y":359.9,"features":[]},{"key":"shirakami","name":"白神山地","yomi":"しらかみさんち","kind":"line","region":"tohoku","lv1":true,"pts":[[379.9,319.3],[384.8,321.0],[389.8,323.4]],"x":384.8,"y":321.0,"features":[]},{"key":"kanto","name":"関東山地","yomi":"かんとうさんち","kind":"line","region":"kanto","lv1":true,"pts":[[345.4,479.3],[347.0,487.8],[354.4,492.6],[358.9,498.3]],"x":350.7,"y":490.2,"features":[]},{"key":"echigo","name":"越後山脈","yomi":"えちごさんみゃく","kind":"line","region":"chubu","lv1":true,"pts":[[369.2,425.9],[364.5,438.3],[357.1,449.1],[350.8,455.5]],"x":360.8,"y":443.7,"features":[]},{"key":"hida","name":"飛騨山脈","yomi":"ひださんみゃく","kind":"line","region":"chubu","lv1":true,"pts":[[316.3,449.6],[316.0,461.4],[314.4,472.4],[311.9,479.7]],"x":315.2,"y":466.9,"features":[]},{"key":"kiso","name":"木曽山脈","yomi":"きそさんみゃく","kind":"line","region":"chubu","lv1":true,"pts":[[322.3,487.5],[320.0,493.7],[317.2,499.9],[313.8,504.5]],"x":318.6,"y":496.8,"features":[]},{"key":"akaishi","name":"赤石山脈","yomi":"あかいしさんみゃく","kind":"line","region":"chubu","lv1":true,"pts":[[332.8,491.7],[332.1,498.3],[329.9,505.2],[327.1,513.6]],"x":331.0,"y":501.8,"features":[]},{"key":"kii","name":"紀伊山地","yomi":"きいさんち","kind":"line","region":"kinki","lv1":true,"pts":[[269.3,541.5],[265.7,552.4],[261.8,563.3]],"x":265.7,"y":552.4,"features":[]},{"key":"suzuka","name":"鈴鹿山脈","yomi":"すずかさんみゃく","kind":"line","region":"kinki","lv1":true,"pts":[[279.8,508.7],[278.5,517.1],[276.3,524.4]],"x":278.5,"y":517.1,"features":[]},{"key":"tanba","name":"丹波高地","yomi":"たんばこうち","kind":"line","region":"kinki","lv1":true,"pts":[[242.5,510.1],[252.7,507.9],[260.1,512.6]],"x":252.7,"y":507.9,"features":[]},{"key":"chugoku","name":"中国山地","yomi":"ちゅうごくさんち","kind":"line","region":"chugoku","lv1":true,"pts":[[225.0,507.5],[206.0,505.6],[182.9,513.1],[162.6,521.5],[143.9,533.6]],"x":182.9,"y":513.1,"features":[]},{"key":"shikoku","name":"四国山地","yomi":"しこくさんち","kind":"line","region":"shikoku","lv1":true,"pts":[[223.0,556.5],[211.3,558.6],[192.4,560.4],[179.4,562.8],[170.8,571.7]],"x":192.4,"y":560.4,"features":[]},{"key":"sanuki","name":"讃岐山脈","yomi":"さぬきさんみゃく","kind":"line","region":"shikoku","lv1":true,"pts":[[201.0,551.5],[209.7,549.3],[218.4,547.1],[224.2,546.2]],"x":214.1,"y":548.2,"features":[]},{"key":"kyushu","name":"九州山地","yomi":"きゅうしゅうさんち","kind":"line","region":"kyushu","lv1":true,"pts":[[133.3,592.3],[127.6,603.1],[123.5,614.1],[122.2,623.2]],"x":125.5,"y":608.6,"features":[]},{"key":"tsukushi","name":"筑紫山地","yomi":"つくしさんち","kind":"line","region":"kyushu","lv1":true,"pts":[[92.2,575.8],[103.7,570.0],[113.9,568.2],[121.1,563.4]],"x":108.8,"y":569.1,"features":[]},{"key":"taisetsu","name":"大雪山","yomi":"たいせつざん","kind":"peak","region":"hokkaido","lv1":false,"pts":[[461.6,206.5]],"x":461.6,"y":206.5,"features":[]},{"key":"usu","name":"有珠山","yomi":"うすざん","kind":"peak","region":"hokkaido","lv1":false,"pts":[[403.6,245.5]],"x":403.6,"y":245.5,"features":[]},{"key":"yotei","name":"羊蹄山","yomi":"ようていざん","kind":"peak","region":"hokkaido","lv1":false,"pts":[[402.6,235.0]],"x":402.6,"y":235.0,"features":[]},{"key":"iwaki","name":"岩木山","yomi":"いわきさん","kind":"peak","region":"tohoku","lv1":false,"pts":[[389.2,314.6]],"x":389.2,"y":314.6,"features":[]},{"key":"iwate","name":"岩手山","yomi":"いわてさん","kind":"peak","region":"tohoku","lv1":false,"pts":[[410.1,345.2]],"x":410.1,"y":345.2,"features":[]},{"key":"chokai","name":"鳥海山","yomi":"ちょうかいさん","kind":"peak","region":"tohoku","lv1":false,"pts":[[382.8,371.9]],"x":382.8,"y":371.9,"features":[]},{"key":"bandai","name":"磐梯山","yomi":"ばんだいさん","kind":"peak","region":"tohoku","lv1":false,"pts":[[384.5,427.3]],"x":384.5,"y":427.3,"features":[]},{"key":"asama","name":"浅間山","yomi":"あさまやま","kind":"peak","region":"kanto","lv1":false,"pts":[[340.1,469.6]],"x":340.1,"y":469.6,"features":[]},{"key":"fuji","name":"富士山","yomi":"ふじさん","kind":"peak","region":"chubu","lv1":false,"pts":[[346.7,508.5]],"x":346.7,"y":508.5,"features":[]},{"key":"ontake","name":"御嶽山","yomi":"おんたけさん","kind":"peak","region":"chubu","lv1":false,"pts":[[310.0,487.3]],"x":310.0,"y":487.3,"features":[]},{"key":"hakusan","name":"白山","yomi":"はくさん","kind":"peak","region":"chubu","lv1":false,"pts":[[289.2,476.7]],"x":289.2,"y":476.7,"features":[]},{"key":"daisen","name":"大山","yomi":"だいせん","kind":"peak","region":"chugoku","lv1":false,"pts":[[195.6,501.8]],"x":195.6,"y":501.8,"features":[]},{"key":"ishizuchi","name":"石鎚山","yomi":"いしづちさん","kind":"peak","region":"shikoku","lv1":false,"pts":[[184.1,560.5]],"x":184.1,"y":560.5,"features":[]},{"key":"aso","name":"阿蘇山","yomi":"あそさん","kind":"peak","region":"kyushu","lv1":false,"pts":[[126.1,590.7]],"x":126.1,"y":590.7,"features":[]},{"key":"unzen","name":"雲仙岳","yomi":"うんぜんだけ","kind":"peak","region":"kyushu","lv1":false,"pts":[[102.7,594.3]],"x":102.7,"y":594.3,"features":[]},{"key":"sakurajima","name":"桜島","yomi":"さくらじま","kind":"peak","region":"kyushu","lv1":false,"pts":[[113.9,638.2]],"x":113.9,"y":638.2,"features":[]},{"key":"kaimon","name":"開聞岳","yomi":"かいもんだけ","kind":"peak","region":"kyushu","lv1":false,"pts":[[110.4,653.0]],"x":110.4,"y":653.0,"features":[]}],"REG":{"hokkaido":[389,139,100,145],"tohoku":[360,294,84,180],"kanto":[308,442,84,84],"chubu":[275,412,108,116],"kinki":[219,494,84,84],"chugoku":[130,476,109,84],"shikoku":[156,517,84,84],"kyushu":[71,549,84,118],"all":[50,128,525,540]}};
+  var RIVERS=DATA.M,REG=DATA.REG;
+  var RNAME={hokkaido:'北海道',tohoku:'東北',kanto:'関東',chubu:'中部',kinki:'近畿',chugoku:'中国',shikoku:'四国',kyushu:'九州'};
+  var ORDER=['hokkaido','tohoku','kanto','chubu','kinki','chugoku','shikoku','kyushu'];
+  var ROUND=5,LVN=1,POOL=[],adv=null,advAt=0;
+  var LV={1:{name:'初級',pool:1,rounds:5,coin:2,key:'yama-drill:v1:s-l1'},2:{name:'上級',pool:2,rounds:5,coin:3,key:'yama-drill:v1:s-l2'}};
+  function poolOf(n){return RIVERS.filter(function(r){return n===2||r.lv1})}
+  function nm(r){return '<ruby>'+r.name+'<rt>'+r.yomi+'</rt></ruby>'}
+  var $=function(s){return document.querySelector(s)};
+  var map=$('#map'),NS='http://www.w3.org/2000/svg';
+  var COIN='<svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#f0c030" stroke="#a87008" stroke-width="1.5"/><circle cx="12" cy="12" r="8" fill="none" stroke="#c98f12" stroke-width="1"/><path d="M8 8.5v7M12 7v10M16 8.5v7" stroke="#a87008" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
+  var S;
+
+  /* ---------------- sound: everything is synthesized in the browser ---------------- */
+  var AUD_KEY='yama-drill:v1:audio';
+  var Snd={
+    ctx:null,master:null,on:true,nb:null,
+    ensure:function(){
+      if(!this.ctx){
+        var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+        try{this.ctx=new AC();this.master=this.ctx.createGain();this.master.gain.value=1.2;var lim=this.ctx.createDynamicsCompressor();lim.threshold.value=-8;lim.knee.value=6;lim.ratio.value=8;lim.attack.value=0.003;lim.release.value=0.15;this.master.connect(lim);lim.connect(this.ctx.destination)}
+        catch(e){this.ctx=null;return null}
+      }
+      if(this.ctx.state==='suspended'){try{this.ctx.resume()}catch(e){}}
+      return this.ctx;
+    },
+    tone:function(f,t,d,type,v){
+      var c=this.ctx,o=c.createOscillator(),g=c.createGain();
+      o.type=type||'sine';o.frequency.setValueAtTime(f,t);
+      g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v||0.15,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+      o.connect(g);g.connect(this.master);o.start(t);o.stop(t+d+0.03);
+    },
+    drop:function(t,f0,f1,d,v){
+      var c=this.ctx,o=c.createOscillator(),g=c.createGain();
+      o.type='sine';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);
+      g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.0001,t+d+0.05);
+      o.connect(g);g.connect(this.master);o.start(t);o.stop(t+d+0.08);
+    },
+    hz:function(semi){return 587.33*Math.pow(2,semi/12)},   /* D5 = 0 */
+    play:function(kind,n){
+      if(!this.on)return;var c=this.ensure();if(!c)return;
+      var t=c.currentTime+0.01,self=this;
+      try{
+        switch(kind){
+          case 'ok': this.tone(880,t,0.14,'sine',0.16);this.tone(1318.5,t+0.07,0.22,'sine',0.12);break;
+          case 'combo':{
+            var deg=[0,2,4,7,9],i=Math.min(Math.max(n,1)-1,14),f=this.hz(12*Math.floor(i/5)+deg[i%5]);
+            this.tone(f,t,0.18,'triangle',0.16);this.tone(f*2,t+0.03,0.2,'sine',0.05);this.tone(f*1.5,t+0.07,0.22,'sine',0.06);break;}
+          case 'ng': this.tone(196,t,0.16,'triangle',0.1);this.tone(147,t+0.15,0.26,'triangle',0.1);break;
+          case 'elim': this.tone(330,t,0.09,'square',0.06);this.tone(247,t+0.09,0.14,'square',0.06);break;
+          case 'stage': this.drop(t,900,420,0.12,0.12);break;
+          case 'check': [0,4,7,12].forEach(function(s,k){self.tone(self.hz(s),t+k*0.09,0.32,'triangle',0.12)});break;
+          case 'fan': [0,4,7,12,16].forEach(function(s,k){self.tone(self.hz(s),t+k*0.1,0.3,'triangle',0.13)});
+            [12,16,19].forEach(function(s){self.tone(self.hz(s),t+0.6,1.1,'sine',0.07)});break;
+          case 'fanBig': [0,2,4,7,9,12,16,19].forEach(function(s,k){self.tone(self.hz(s),t+k*0.075,0.26,'triangle',0.12)});
+            [12,16,19,24].forEach(function(s){self.tone(self.hz(s),t+0.65,1.5,'sine',0.07)});break;
+        }
+      }catch(e){if(window.__dbg)console.error(e)}
+    },
+    noiseBuf:function(){
+      var c=this.ctx;
+      if(!this.nb){var len=Math.floor(c.sampleRate),b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);for(var i=0;i<len;i++)d[i]=Math.random()*2-1;this.nb=b}
+      return this.nb;
+    }
+  };
+
+  /* BGM: an original mountain waltz in G major (3/4). Eight bars: G / C / G / D / Em / C / D7 / G.
+     A horn-like melody with octave doubling, oom-pah-pah chords and a soft wind. Layers are added as the combo grows
+     (woodblock, soft kick and hat, bells); a wrong answer muffles it. */
+  var midiHz=function(m){return 440*Math.pow(2,(m-69)/12)};
+  var CH=[
+    {root:43,pad:[55,59,62,69],pcs:[7,11,2]},
+    {root:48,pad:[55,60,64,67],pcs:[0,4,7]},
+    {root:43,pad:[55,59,62,67],pcs:[7,11,2]},
+    {root:50,pad:[54,57,62,66],pcs:[2,6,9]},
+    {root:52,pad:[55,59,64,67],pcs:[4,7,11]},
+    {root:48,pad:[55,60,64,69],pcs:[0,4,7]},
+    {root:50,pad:[54,57,60,66],pcs:[2,6,9,0]},
+    {root:43,pad:[55,59,62,67],pcs:[7,11,2]}
+  ];
+  var MEL=[
+    [[0,74,2],[2,79,3],[5,78,1]],
+    [[0,76,4],[4,72,2]],
+    [[0,74,2],[2,71,2],[4,74,2]],
+    [[0,78,3],[3,76,1],[4,74,2]],
+    [[0,71,2],[2,76,2],[4,79,2]],
+    [[0,81,3],[3,79,1],[4,76,2]],
+    [[0,78,2],[2,74,2],[4,72,2]],
+    [[0,79,6]]
+  ].map(function(bar){var a=[];bar.forEach(function(n){a[n[0]]=[n[1],n[2]]});return a});
+  function chordTones(pcs,lo,n){var out=[];for(var m=lo;out.length<n&&m<lo+36;m++)if(pcs.indexOf(m%12)>=0)out.push(m);return out}
+  var Music={
+    on:true,timer:0,step:0,nextT:0,lv:0,calm:false,c:null,VOL:0.42,BPM:100,
+    build:function(c){
+      if(this.c===c)return;this.c=c;
+      var out=this.out=c.createGain();out.gain.value=0;out.connect(Snd.master);
+      var mf=this.mfilt=c.createBiquadFilter();mf.type='lowpass';mf.frequency.value=16000;mf.connect(out);
+      var bus=this.bus=c.createGain();bus.connect(mf);
+      var lp=function(f){var n=c.createBiquadFilter();n.type='lowpass';n.frequency.value=f;n.Q.value=0.7;n.connect(bus);return n};
+      this.lpPad=lp(1800);this.lpBass=lp(520);this.lpLead=lp(3200);
+      var d=this.delay=c.createDelay(1.5),fb=c.createGain(),wet=c.createGain(),dl=c.createBiquadFilter();
+      d.delayTime.value=60/this.BPM*0.75;fb.gain.value=0.36;wet.gain.value=0.6;dl.type='lowpass';dl.frequency.value=2400;
+      this.send=c.createGain();this.send.gain.value=0.35;
+      this.send.connect(d);d.connect(dl);dl.connect(fb);fb.connect(d);dl.connect(wet);wet.connect(mf);
+    },
+    start:function(){
+      var c=Snd.ensure();if(!c||!this.on||document.hidden)return;
+      try{
+        this.build(c);
+        if(this.timer)return;
+        var now=c.currentTime,g=this.out.gain;
+        g.cancelScheduledValues(now);g.setValueAtTime(g.value,now);g.linearRampToValueAtTime(this.VOL,now+0.8);
+        this.mfilt.frequency.cancelScheduledValues(now);this.mfilt.frequency.setValueAtTime(16000,now);
+        this.step=0;this.nextT=now+0.08;
+        this.timer=setInterval(this.tick.bind(this),25);
+      }catch(e){if(window.__dbg)console.error(e)}
+    },
+    stop:function(){
+      if(this.timer){clearInterval(this.timer);this.timer=0}
+      if(this.out&&this.c){try{var now=this.c.currentTime,g=this.out.gain;g.cancelScheduledValues(now);g.setValueAtTime(g.value,now);g.linearRampToValueAtTime(0,now+0.35)}catch(e){}}
+    },
+    refresh:function(){if(this.on&&Snd.ctx&&!document.hidden)this.start();else this.stop()},
+    tick:function(){
+      var c=this.c;if(!c)return;
+      var spb=60/this.BPM/2;
+      if(this.nextT<c.currentTime-0.05)this.nextT=c.currentTime+0.03;
+      var guard=0;
+      while(this.nextT<c.currentTime+0.15&&guard++<16){
+        try{this.play(this.step,this.nextT,spb)}catch(e){if(window.__dbg)console.error(e)}
+        this.step++;this.nextT+=spb;
+      }
+    },
+    muffle:function(){
+      if(!this.mfilt||!this.timer)return;
+      try{var now=this.c.currentTime,f=this.mfilt.frequency;f.cancelScheduledValues(now);f.setValueAtTime(420,now);f.exponentialRampToValueAtTime(16000,now+1.0)}catch(e){}
+    },
+    play:function(s,t,spb){
+      /* 3/4 waltz: six eighth-note steps per bar, eight bars */
+      var bar=Math.floor(s/6)%8,st=s%6,ch=CH[bar],lv=this.calm?0:this.lv,self=this;
+      if(st===0){ch.pad.forEach(function(m){Music.pad(t,m,spb*6)});this.voice(t,ch.root,spb*1.9,'sine',0.17,this.lpBass)}
+      if(st===2||st===4){chordTones(ch.pcs,62,3).forEach(function(m){self.voice(t,m,spb*0.7,'triangle',self.calm?0.014:0.02,self.lpPad)})}
+      if(st===3&&!this.calm)this.voice(t,ch.root+7,spb*0.9,'sine',0.07,this.lpBass);
+      if(st===0&&bar%4===0)this.wave(t,spb*24,this.calm?0.045:0.03);
+      var n=MEL[bar][st];
+      if(n){this.voice(t,n[0],n[1]*spb*0.95,'sine',this.calm?0.05:0.07,this.lpLead,true);this.voice(t,n[0]-12,n[1]*spb*0.9,'triangle',this.calm?0.015:0.025,this.lpLead)}
+      if(lv>=1&&st%2===0)this.noiseHit(t,'bandpass',2400,0.03,0.035);
+      if(lv>=2&&st===0)this.kick(t,0.15);
+      if(lv>=2&&st===3)this.noiseHit(t,'highpass',6500,0.014,0.04);
+      if(lv>=3&&st%2===1){var bl=chordTones(ch.pcs,86,3);this.voice(t,bl[(s>>1)%bl.length],spb*2.2,'triangle',0.03,this.bus,true)}
+    },
+    voice:function(t,m,dur,type,vol,dest,send){
+      var c=this.c,o=c.createOscillator(),g=c.createGain(),hold=t+Math.max(0.01,dur*0.5);
+      o.type=type;o.frequency.setValueAtTime(midiHz(m),t);
+      g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+0.012);
+      g.gain.setValueAtTime(vol,hold);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      o.connect(g);g.connect(dest||this.bus);if(send)g.connect(this.send);
+      o.start(t);o.stop(t+dur+0.03);
+    },
+    pad:function(t,m,dur){
+      var c=this.c;
+      [0,7].forEach(function(det,i){
+        var o=c.createOscillator(),g=c.createGain(),v=0.02;
+        o.type=i?'triangle':'sine';o.frequency.setValueAtTime(midiHz(m),t);o.detune.setValueAtTime(det,t);
+        g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+0.5);g.gain.setValueAtTime(v,t+dur-0.2);g.gain.linearRampToValueAtTime(0.0001,t+dur+0.5);
+        o.connect(g);g.connect(Music.lpPad);o.start(t);o.stop(t+dur+0.6);
+      });
+    },
+    wave:function(t,dur,vol){
+      var c=this.c,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
+      s.buffer=Snd.noiseBuf();s.loop=true;f.type='lowpass';f.Q.value=0.4;
+      f.frequency.setValueAtTime(300,t);f.frequency.linearRampToValueAtTime(1300,t+dur*0.4);f.frequency.linearRampToValueAtTime(260,t+dur);
+      g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+dur*0.4);g.gain.linearRampToValueAtTime(0.0001,t+dur);
+      s.connect(f);f.connect(g);g.connect(this.bus);s.start(t);s.stop(t+dur+0.1);
+    },
+    noiseHit:function(t,type,freq,vol,dur){
+      var c=this.c,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
+      s.buffer=Snd.noiseBuf();f.type=type;f.frequency.value=freq;
+      g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      s.connect(f);f.connect(g);g.connect(this.bus);s.start(t,Math.random()*0.8,dur+0.05);
+    },
+    kick:function(t,v){
+      var c=this.c,o=c.createOscillator(),g=c.createGain();
+      o.type='sine';o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(48,t+0.12);
+      g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.26);
+      o.connect(g);g.connect(this.bus);o.start(t);o.stop(t+0.28);
+    }
+  };
+
+  function loadAudioPrefs(){try{var p=JSON.parse(localStorage.getItem(AUD_KEY)||'{}');if(p.bgm===false)Music.on=false;if(p.sfx===false)Snd.on=false}catch(e){}}
+  function saveAudioPrefs(){try{localStorage.setItem(AUD_KEY,JSON.stringify({bgm:Music.on,sfx:Snd.on}))}catch(e){}}
+  function syncTools(){$('#bgmBtn').setAttribute('aria-pressed',String(Music.on));$('#sfxBtn').setAttribute('aria-pressed',String(Snd.on))}
+
+  /* ---------------- save data ---------------- */
+  var SAVE_KEY='yama-drill:v1:save',SV={coins:0,own:{},eq:{},ach:{},w:{},last:{},got:{1:{},2:{}}};
+  function loadSave(){try{var o=JSON.parse(localStorage.getItem(SAVE_KEY)||'{}');SV.coins=(o.coins|0)||0;SV.own=o.own||{};SV.eq=o.eq||{};SV.ach=o.ach||{};SV.w=o.w||{};SV.last=o.last||{};SV.got=o.got||{1:{},2:{}};SV.got[1]=SV.got[1]||{};SV.got[2]=SV.got[2]||{}}catch(e){}}
+  function saveSave(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(SV))}catch(e){}}
+
+  /* ---------------- question picking ---------------- */
+  /* weight: 1 + weakness; halved if it was answered correctly in the previous play */
+  function wt(r){return (1+(SV.w[r.key]||0))*(SV.last[r.key]?0.5:1)}
+  function pickWeighted(pool,n){
+    var a=pool.slice(),out=[];
+    while(out.length<n&&a.length){
+      var tot=0;a.forEach(function(r){tot+=wt(r)});
+      var x=Math.random()*tot,k=0;
+      for(;k<a.length-1;k++){x-=wt(a[k]);if(x<0)break}
+      out.push(a.splice(k,1)[0]);
+    }
+    return out;
+  }
+  function updWeak(r,good){
+    var w=SV.w[r.key]||0;w=good?Math.max(0,w-1):Math.min(6,w+2);
+    if(w)SV.w[r.key]=w;else delete SV.w[r.key];
+    if(good)SV.got[LVN][r.key]=1;
+    saveSave();
+  }
+  function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+  function dist(a,b){return Math.abs(ORDER.indexOf(a)-ORDER.indexOf(b))}
+  function byDistance(target,list){return shuffle(list).sort(function(a,b){return dist(a.region,target.region)-dist(b.region,target.region)})}
+  function choicesFor(target){
+    var cand=POOL.filter(function(r){return r.key!==target.key});
+    var others=byDistance(target,cand.filter(function(r){return r.kind===target.kind})).concat(byDistance(target,cand.filter(function(r){return r.kind!==target.kind})));
+    var near=[],i=0;
+    while(i<others.length&&near.length<3){
+      var d=dist(others[i].region,target.region),kd=others[i].kind,grp=[];
+      while(i<others.length&&others[i].kind===kd&&dist(others[i].region,target.region)===d){grp.push(others[i]);i++}
+      grp=shuffle(grp);
+      for(var k=0;k<grp.length&&near.length<3;k++)near.push(grp[k]);
+    }
+    return shuffle([target].concat(near)).map(function(r){return {id:r.key,ok:r.key===target.key,river:r}});
+  }
+
+  /* ---------------- map ---------------- */
+  function buildMarks(svg){
+    var gl=svg.querySelector('#lines')||svg.querySelector('.glines'),gp=svg.querySelector('#peaks')||svg.querySelector('.gpeaks');
+    RIVERS.forEach(function(r){
+      var e;
+      if(r.kind==='line'){e=document.createElementNS(NS,'polyline');e.setAttribute('points',r.pts.map(function(p){return p[0]+','+p[1]}).join(' '));e.setAttribute('class','rng');gl.appendChild(e)}
+      else{e=document.createElementNS(NS,'path');e.setAttribute('class','pk');gp.appendChild(e)}
+      e.setAttribute('data-r',r.key);
+    });
+  }
+  function sizePeaks(svg,z){
+    [].forEach.call(svg.querySelectorAll('.pk'),function(e){
+      var r=RIVERS.filter(function(x){return x.key===e.getAttribute('data-r')})[0],x=r.pts[0][0],y=r.pts[0][1],s=2.2*z;
+      e.setAttribute('d','M'+x+' '+(y-s)+'L'+(x+s*0.95)+' '+(y+s*0.65)+'L'+(x-s*0.95)+' '+(y+s*0.65)+'Z');
+    });
+  }
+  function setRegion(name){
+    var v=REG[name],z=v[2]/70;
+    map.setAttribute('viewBox',v.join(' '));
+    map.style.setProperty('--z',z.toFixed(3));
+    map.style.aspectRatio=v[2]+' / '+v[3];
+    sizePeaks(map,z*0.9);
+  }
+  function buildLabels(){
+    var g=$('#labels');
+    RIVERS.forEach(function(r){
+      var t=document.createElementNS(NS,'text');
+      t.setAttribute('class','lab');t.setAttribute('data-r',r.key);
+      t.setAttribute('text-anchor','middle');t.textContent=r.name;
+      g.appendChild(t);
+    });
+  }
+  function placeLabel(r){
+    var z=parseFloat(map.style.getPropertyValue('--z'))||1;
+    var t=document.querySelector('.lab[data-r="'+r.key+'"]');
+    t.setAttribute('x',r.x);t.setAttribute('y',(r.y-2.8*z).toFixed(1));
+  }
+
+  /* ---------------- scores ---------------- */
+  var SC_KEY=LV[1].key;
+  function loadScores(){
+    var arr=[];
+    try{arr=JSON.parse(localStorage.getItem(SC_KEY)||'[]')}catch(e){arr=[]}
+    if(!Array.isArray(arr))arr=[];
+    return arr.filter(function(x){return x&&typeof x.s==='number'});
+  }
+  function saveScores(a){try{localStorage.setItem(SC_KEY,JSON.stringify(a))}catch(e){}}
+  function renderRank(ol,list,me){
+    ol.innerHTML='';
+    for(var i=0;i<5;i++){
+      var li=document.createElement('li'),it=list[i];
+      if(it){li.className=it===me?'me':'';li.innerHTML='<span>'+(i+1)+'位</span><b>'+it.s.toLocaleString('ja-JP')+'点</b><span>'+(it.d||'')+'</span>'}
+      else{li.className='empty';li.innerHTML='<span>'+(i+1)+'位</span><b>—</b><span></span>'}
+      ol.appendChild(li);
+    }
+  }
+  function setScore(){$('#score').textContent=S.score.toLocaleString('ja-JP')}
+  function setCombo(){
+    var el=$('#combo');
+    if(S.combo>=1){el.hidden=false;el.textContent='COMBO '+S.combo+'　×'+Math.min(S.combo,10)}
+    else el.hidden=true;
+    Music.lv=S.combo>=4?3:S.combo>=3?2:S.combo>=2?1:0;
+  }
+
+  /* ---------------- conquest ---------------- */
+  function regionItems(n,reg){return poolOf(n).filter(function(r){return r.region===reg})}
+  function conquered(n){
+    return ORDER.filter(function(reg){var it=regionItems(n,reg);return it.length&&it.every(function(r){return SV.got[n][r.key]})});
+  }
+  function regionsOf(n){return ORDER.filter(function(reg){return regionItems(n,reg).length})}
+
+  /* ---------------- screens ---------------- */
+  function hideAll(){['#menu','#quiz','#result','#conqS','#dressS','#achv'].forEach(function(s){$(s).hidden=true})}
+  function menu(){
+    clearTimeout(adv);adv=null;stopTimer();
+    hideAll();$('#menu').hidden=false;updateMenuInfo();
+    $('#sub').textContent='レベルをえらぼう';Music.calm=true;
+    [1,2].forEach(function(n){
+      var l=[];try{l=JSON.parse(localStorage.getItem(LV[n].key)||'[]')}catch(e){}
+      l=(Array.isArray(l)?l:[]).filter(function(x){return x&&typeof x.s==='number'}).sort(function(a,b){return b.s-a.s});
+      $('#lv'+n+'b').textContent=l.length?'ベスト '+l[0].s.toLocaleString('ja-JP')+'点':'';
+    });
+    window.scrollTo(0,0);
+  }
+  function start(n){
+    if(n===1||n===2)LVN=n;
+    SC_KEY=LV[LVN].key;ROUND=LV[LVN].rounds;POOL=poolOf(LV[LVN].pool);
+    clearTimeout(adv);adv=null;stopTimer();
+    S={list:pickWeighted(POOL,ROUND),i:0,score:0,combo:0,maxCombo:0,rivOk:0,miss:[],locked:false,coins:0,allFull:true,hadQuarter:false,before:conquered(LVN)};
+    hideAll();$('#quiz').hidden=false;
+    Music.calm=false;
+    setScore();setCombo();showQ();
+  }
+  function renderChoices(items,onPick){
+    var box=$('#choices');box.innerHTML='';
+    items.forEach(function(it,k){
+      var b=document.createElement('button');b.type='button';b.className='choice';b.dataset.id=it.id;
+      b.innerHTML=nm(it.river)+'<kbd>'+(k+1)+'</kbd>';
+      b.addEventListener('click',function(){onPick(it)});
+      box.appendChild(b);
+    });
+  }
+  function showQ(){
+    var r=S.list[S.i];S.locked=false;S.cur=r;
+    $('#prog').textContent=(S.i+1)+' / '+ROUND;
+    $('#sub').textContent=r.kind==='line'?'白地図の太線は、どこ？':'白地図の印は、どの山？';
+    $('#q').textContent=r.kind==='line'?'この山脈・山地の名前は？':'この山の名前は？';
+    setRegion(r.region);placeLabel(r);
+    var inPool={};POOL.forEach(function(p){inPool[p.key]=1});
+    document.querySelectorAll('#map .rng,#map .pk').forEach(function(e){
+      var k=e.getAttribute('data-r'),me=k===r.key;
+      e.classList.remove('on','oth');void e.getBoundingClientRect();
+      if(me)e.classList.add('on');else if(inPool[k])e.classList.add('oth');
+    });
+    document.querySelectorAll('.lab').forEach(function(e){e.classList.remove('on')});
+    renderChoices(choicesFor(r),answer);
+    S.correctId=r.key;startTimer(5000);
+    $('#fb').textContent='';$('#fb').className='fb';
+  }
+  var TM=null;
+  function stopTimer(){clearTimeout(TM);TM=null}
+  function setRate(){var e=$('#trate');e.textContent='得点 '+['×1','×½','×¼'][S.elim];e.className='trate r'+S.elim}
+  function eliminate(){
+    if(S.locked)return;
+    var c=[].filter.call(document.querySelectorAll('.choice'),function(b){return !b.disabled&&b.dataset.id!==S.correctId});
+    if(!c.length)return;
+    var b=c[Math.floor(Math.random()*c.length)];
+    b.classList.add('gone');b.disabled=true;S.elim++;setRate();Snd.play('elim');
+  }
+  function startTimer(ms){
+    stopTimer();S.elim=0;setRate();
+    var f=$('#tfill');
+    (function step(){
+      if(S.elim>=2){f.style.transition='none';f.style.width='0%';return}
+      f.style.transition='none';f.style.width='100%';void f.offsetWidth;
+      f.style.transition='width '+ms+'ms linear';f.style.width='0%';
+      TM=setTimeout(function(){eliminate();step()},ms);
+    })();
+  }
+  function award(good){
+    if(good){
+      S.combo++;S.maxCombo=Math.max(S.maxCombo,S.combo);
+      var m=Math.min(S.combo,10),fr=S.frac||1,gain=Math.round(100*m*(LVN>=2?2:1)*fr);S.score+=gain;
+      setScore();setCombo();
+      Snd.play(S.combo>=2?'combo':'ok',S.combo);
+      return '+'+gain+(m>1?'（×'+m+'）':'')+(fr<1?'・時間で'+(fr===0.5?'½':'¼'):'');
+    }
+    S.combo=0;setCombo();Snd.play('ng');Music.muffle();return '';
+  }
+  function mark(correctId,pickedId){
+    document.querySelectorAll('.choice').forEach(function(b){
+      b.disabled=true;
+      if(b.dataset.id===correctId)b.classList.add('ok');
+      else if(b.dataset.id===pickedId)b.classList.add('ng');
+    });
+  }
+  function answer(it){
+    if(S.locked)return;S.locked=true;stopTimer();S.frac=[1,0.5,0.25][S.elim||0];
+    var r=S.cur,good=it.ok;
+    mark(r.key,it.id);
+    if(good)S.rivOk++;
+    var g=award(good);
+    updWeak(r,good);
+    if(good){S.coins+=LV[LVN].coin;if(S.frac<1)S.allFull=false;if(S.frac===0.25)S.hadQuarter=true}
+    else S.miss.push(r);
+    var lab=document.querySelector('.lab[data-r="'+r.key+'"]');if(lab)lab.classList.add('on');
+    var fb=$('#fb');fb.className='fb '+(good?'ok':'ng');
+    if(good)fb.innerHTML='正解！ '+r.name+'　'+g+'　'+COIN+'+'+LV[LVN].coin;else fb.textContent='ちがいます。正解は '+r.name;
+    schedule(good?650:1700);
+  }
+  function schedule(ms){clearTimeout(adv);advAt=Date.now();adv=setTimeout(next,ms)}
+  function next(){
+    clearTimeout(adv);adv=null;
+    if(S.i>=ROUND-1){finish();return}
+    S.i++;showQ();
+  }
+  function finish(){
+    hideAll();$('#result').hidden=false;
+    $('#sub').textContent='結果（'+LV[LVN].name+'）';
+    $('#rScore').textContent=S.score.toLocaleString('ja-JP');
+    $('#rRiv').textContent=S.rivOk+'/'+ROUND;
+    $('#rCombo').textContent=S.maxCombo;
+    $('#rCoinN').textContent='+'+S.coins;
+    var list=loadScores(),me={s:S.score,d:(new Date().getMonth()+1)+'/'+new Date().getDate()};
+    var prevTop=list.length?Math.max.apply(null,list.map(function(x){return x.s})):0;
+    list.push(me);list.sort(function(x,y){return y.s-x.s});list=list.slice(0,5);saveScores(list);
+    var inTop=list.indexOf(me)>=0,b=$('#rBest'),isBest=S.score>prevTop;
+    b.className='best'+(isBest?' hot':'');
+    b.textContent=isBest?(prevTop?'ベスト更新！（これまで '+prevTop.toLocaleString('ja-JP')+'点）':'この端末での最初の記録'):(inTop?'ハイスコア '+(list.indexOf(me)+1)+'位に入りました':'ベスト '+prevTop.toLocaleString('ja-JP')+'点');
+    renderRank($('#rRank'),list,me);
+    Music.calm=true;
+    var nowC=conquered(LVN),fresh=nowC.filter(function(x){return S.before.indexOf(x)<0});
+    var rc=$('#rConq');rc.hidden=!fresh.length;
+    if(fresh.length)rc.textContent='⚑ '+fresh.map(function(x){return RNAME[x]+'地方'}).join('・')+'を制覇！（'+LV[LVN].name+'）';
+    Snd.play(isBest||fresh.length?'fanBig':'fan');
+    var wrap=$('#rMiss'),ul=$('#rMissList');ul.innerHTML='';
+    S.miss.forEach(function(m){
+      var li=document.createElement('li');
+      li.innerHTML='<b>'+m.name+'</b>'+RNAME[m.region]+'地方';
+      ul.appendChild(li);
+    });
+    wrap.hidden=!S.miss.length;
+    SV.last={};S.list.forEach(function(r){if(S.miss.indexOf(r)<0)SV.last[r.key]=1});
+    finishRewards();
+    window.scrollTo(0,0);
+  }
+
+  /* ---------------- hiker & equipment ---------------- */
+  var ITEMS=[
+    {id:'cap',slot:'hat',name:'赤いぼうし',cost:30},
+    {id:'hat',slot:'hat',name:'登山ハット',cost:40},
+    {id:'helmet',slot:'hat',name:'ヘルメット',cost:50},
+    {id:'jb',slot:'wear',name:'青いジャケット',cost:40},
+    {id:'jr',slot:'wear',name:'赤いジャケット',cost:40},
+    {id:'packS',slot:'pack',name:'小さいリュック',cost:30},
+    {id:'packL',slot:'pack',name:'大きいリュック',cost:50},
+    {id:'boots',slot:'shoes',name:'登山ぐつ',cost:40},
+    {id:'stick',slot:'tool',name:'ストック',cost:30},
+    {id:'axe',slot:'tool',name:'ピッケル',cost:50}
+  ];
+  var SLOTS=[['hat','ぼうし'],['wear','ふく'],['pack','リュック'],['shoes','くつ'],['tool','どうぐ']];
+  function hiker(eq){
+    var o='',wear=eq.wear==='jb'?'#2f6fb8':eq.wear==='jr'?'#d2412f':'#f4f1e8',ws=eq.wear?'none':'#9a8f7f',skin='#f3c9a0';
+    if(eq.pack==='packS')o+='<rect x="17" y="30" width="30" height="24" rx="6" fill="#4f8a4a"/>';
+    if(eq.pack==='packL')o+='<rect x="15" y="22" width="34" height="35" rx="7" fill="#e07a2e"/><rect x="16" y="16" width="32" height="8" rx="4" fill="#6b5aa6"/>';
+    o+='<rect x="25" y="53" width="6" height="19" rx="2" fill="#3b4a6b"/><rect x="33" y="53" width="6" height="19" rx="2" fill="#3b4a6b"/>';
+    if(eq.shoes==='boots')o+='<rect x="23" y="67" width="9" height="9" rx="2" fill="#7a4b2a"/><rect x="32" y="67" width="9" height="9" rx="2" fill="#7a4b2a"/><path d="M23 75h9M32 75h9" stroke="#3a2414" stroke-width="1.6"/>';
+    else o+='<ellipse cx="28" cy="73" rx="4.5" ry="2.6" fill="#444"/><ellipse cx="36" cy="73" rx="4.5" ry="2.6" fill="#444"/>';
+    o+='<rect x="16" y="31" width="6" height="18" rx="3" fill="'+wear+'" stroke="'+ws+'"/><rect x="42" y="31" width="6" height="18" rx="3" fill="'+wear+'" stroke="'+ws+'"/>';
+    o+='<rect x="22" y="29" width="20" height="26" rx="6" fill="'+wear+'" stroke="'+ws+'"/>';
+    if(eq.wear)o+='<path d="M32 30v24" stroke="#fff" stroke-opacity=".6" stroke-width="1"/>';
+    if(eq.pack)o+='<path d="M25.5 30v15M38.5 30v15" stroke="#333" stroke-width="2" stroke-linecap="round"/>';
+    if(eq.tool==='stick')o+='<path d="M46 40L49.5 79" stroke="#555" stroke-width="1.8" stroke-linecap="round"/><circle cx="46" cy="40" r="1.7" fill="#d33"/>';
+    if(eq.tool==='axe')o+='<path d="M46 43L50 79" stroke="#6b4a2a" stroke-width="2.2" stroke-linecap="round"/><path d="M40.5 44.5Q46 39.5 52.5 42.5" stroke="#9aa3ab" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+    o+='<circle cx="19" cy="49" r="3" fill="'+skin+'"/><circle cx="45" cy="49" r="3" fill="'+skin+'"/>';
+    o+='<circle cx="32" cy="19" r="10" fill="'+skin+'"/><path d="M22 18Q23 8 32 8Q41 8 42 18Q38 13 32 13Q26 13 22 18Z" fill="#3b2a20"/>';
+    o+='<circle cx="28.5" cy="20" r="1.2" fill="#222"/><circle cx="35.5" cy="20" r="1.2" fill="#222"/><path d="M29 24Q32 26.5 35 24" stroke="#a0522d" fill="none" stroke-width="1.1" stroke-linecap="round"/><circle cx="26" cy="23" r="1.6" fill="#f29b8b" opacity=".6"/><circle cx="38" cy="23" r="1.6" fill="#f29b8b" opacity=".6"/>';
+    if(eq.hat==='cap')o+='<path d="M22 16Q22 6 32 6Q42 6 42 16Z" fill="#d33"/><rect x="30" y="14" width="16" height="3" rx="1.5" fill="#a92222"/>';
+    if(eq.hat==='hat')o+='<ellipse cx="32" cy="14" rx="15" ry="3" fill="#a5814f"/><path d="M24 14Q24 5 32 5Q40 5 40 14Z" fill="#c29a62"/><rect x="24" y="11.5" width="16" height="2" fill="#6b4a2a"/>';
+    if(eq.hat==='helmet')o+='<path d="M21 17Q21 5 32 5Q43 5 43 17Z" fill="#f2c230"/><rect x="20" y="16" width="24" height="2.6" rx="1.3" fill="#d9a514"/><circle cx="32" cy="9.5" r="1.7" fill="#fff"/>';
+    return '<svg class="hk" viewBox="8 2 48 80" aria-hidden="true">'+o+'</svg>';
+  }
+  function ownCount(){return ITEMS.filter(function(i){return SV.own[i.id]}).length}
+  function renderDress(){
+    $('#dN').textContent=SV.coins;
+    $('#bigHiker').innerHTML=hiker(SV.eq);
+    var box=$('#items');box.innerHTML='';
+    SLOTS.forEach(function(sl){
+      var d=document.createElement('div');d.className='slot';d.innerHTML='<h3>'+sl[1]+'</h3>';
+      ITEMS.filter(function(i){return i.slot===sl[0]}).forEach(function(i){
+        var b=document.createElement('button');b.type='button';
+        var own=!!SV.own[i.id],on=SV.eq[i.slot]===i.id;
+        b.className='it'+(on?' on':'');
+        b.innerHTML='<span>'+i.name+'</span><small>'+(own?(on?'つけている':'つける'):COIN+' '+i.cost)+'</small>';
+        if(!own&&SV.coins<i.cost){b.disabled=true;b.querySelector('small').innerHTML=COIN+' '+i.cost+'（あと'+(i.cost-SV.coins)+'）'}
+        b.addEventListener('click',function(){tapItem(i)});
+        d.appendChild(b);
+      });
+      box.appendChild(d);
+    });
+  }
+  function tapItem(i){
+    if(!SV.own[i.id]){
+      if(SV.coins<i.cost)return;
+      SV.coins-=i.cost;SV.own[i.id]=1;SV.eq[i.slot]=i.id;Snd.play('fan');
+      var nw=checkAch({});saveSave();renderDress();
+      if(nw.length)$('#items').insertAdjacentHTML('afterbegin','<p class="conq" style="margin:0 0 6px">実績を達成！　'+nw.map(function(a){return a.name}).join('、')+'</p>');
+      if(nw.length)Snd.play('check');
+      return;
+    }
+    if(SV.eq[i.slot]===i.id)delete SV.eq[i.slot];else SV.eq[i.slot]=i.id;
+    saveSave();Snd.play('ok');renderDress();
+  }
+  function openDress(){hideAll();$('#dressS').hidden=false;$('#sub').textContent='登山装備';renderDress();window.scrollTo(0,0)}
+
+  /* ---------------- conquest map screen ---------------- */
+  var CMAP=null,CQL=1;
+  function buildCmap(){
+    if(CMAP)return;
+    var c=document.createElementNS(NS,'svg');c.setAttribute('class','cmap');c.setAttribute('viewBox','58 120 492 566');c.style.setProperty('--z',(492/70*0.55).toFixed(3));
+    c.setAttribute('role','img');c.setAttribute('aria-label','日本地図。正解した山脈・山地・山に色がつき、制覇した地方に旗が立つ');
+    c.innerHTML='<rect class="sea" x="-100" y="-100" width="1000" height="1200"/><path class="land" d="'+map.querySelector('.land').getAttribute('d')+'"/><g class="glines"></g><g class="gpeaks"></g><g class="gflags"></g>';
+    buildMarks(c);sizePeaks(c,492/70*0.5);
+    $('#cmapbox').appendChild(c);CMAP=c;
+  }
+  function flagSvg(x,y,col){
+    return '<g transform="translate('+x+' '+y+') scale(1.7)"><path d="M0 0V-26" stroke="#5a4a3a" stroke-width="2.4" stroke-linecap="round"/><path d="M1 -26L20 -19.5L1 -13Z" fill="'+col+'" stroke="#5a4a3a" stroke-width="1"/><circle cx="0" cy="0" r="2.6" fill="#5a4a3a"/></g>';
+  }
+  function renderConq(){
+    $('#cq1').setAttribute('aria-pressed',String(CQL===1));$('#cq2').setAttribute('aria-pressed',String(CQL===2));
+    var pool={};poolOf(CQL).forEach(function(r){pool[r.key]=1});
+    [].forEach.call(CMAP.querySelectorAll('.rng,.pk'),function(e){
+      var k=e.getAttribute('data-r');
+      e.classList.toggle('hide',!pool[k]);e.classList.toggle('got',!!SV.got[CQL][k]);
+    });
+    var cq=conquered(CQL),fl='',ul=$('#rlist');ul.innerHTML='';
+    ORDER.forEach(function(reg){
+      var it=regionItems(CQL,reg),n=it.filter(function(r){return SV.got[CQL][r.key]}).length,li=document.createElement('li');
+      if(!it.length){li.className='none';li.innerHTML='<b>'+RNAME[reg]+'</b><span>なし</span>'}
+      else{var done=cq.indexOf(reg)>=0;li.className=done?'done':'';li.innerHTML='<b>'+(done?'⚑ ':'')+RNAME[reg]+'</b><span>'+n+' / '+it.length+'</span>'}
+      ul.appendChild(li);
+      if(it.length&&cq.indexOf(reg)>=0){
+        var x=0,y=0,c=0;it.forEach(function(r){x+=r.x;y+=r.y;c++});
+        fl+=flagSvg((x/c).toFixed(1),(y/c).toFixed(1),CQL===1?'var(--flag1)':'var(--flag2)');
+      }
+    });
+    CMAP.querySelector('.gflags').innerHTML=fl;
+    $('#conqSum').textContent='制覇 '+cq.length+' / '+regionsOf(CQL).length;
+  }
+  function openConq(){hideAll();$('#conqS').hidden=false;$('#sub').textContent='制覇マップ';buildCmap();renderConq();window.scrollTo(0,0)}
+
+  /* ---------------- achievements ---------------- */
+  var TIERS={bronze:{n:'銅',a:'#d99a5b',b:'#8a531a'},silver:{n:'銀',a:'#dfe5ea',b:'#7c8791'},gold:{n:'金',a:'#f6cf45',b:'#b8860b'},plat:{n:'プラチナ',a:'#aee9f5',b:'#3f9db8'}};
+  function trophy(tier,off){
+    var T=TIERS[tier]||TIERS.bronze,a=T.a,b=T.b;
+    return '<svg class="tr" style="'+(off?'opacity:.35;filter:saturate(.6)':'')+'" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11v5.5a5.5 5.5 0 0 1-11 0z" fill="'+a+'" stroke="'+b+'" stroke-width="1.3"/><path d="M6.5 5H3.8v1.7a3.3 3.3 0 0 0 3.3 3.3M17.5 5h2.7v1.7a3.3 3.3 0 0 1-3.3 3.3" fill="none" stroke="'+b+'" stroke-width="1.3"/><rect x="11" y="14" width="2" height="4" fill="'+b+'"/><rect x="7.5" y="18" width="9" height="3" rx="1" fill="'+a+'" stroke="'+b+'" stroke-width="1.2"/>'+(tier==='plat'?'<path d="M12 5l.9 2 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2L9.1 7.3l2-.3z" fill="#fff"/>':'<path d="M9.3 5.5v4" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>')+'</svg>';
+  }
+  var ACH=[
+    {id:'p1',tier:'bronze',cat:'レベル',name:'初級ノーミス',desc:'初級を1問もまちがえずにクリア',ok:function(c){return c.level===1&&c.perfect}},
+    {id:'p2',tier:'silver',cat:'レベル',name:'上級ノーミス',desc:'上級を1問もまちがえずにクリア',ok:function(c){return c.level===2&&c.perfect}},
+    {id:'f1',tier:'silver',cat:'はやさ',name:'はやわざ',desc:'ノーミスで、選択肢が1つも消える前に答えきる',ok:function(c){return c.perfect&&c.allFull}},
+    {id:'q4',tier:'bronze',cat:'はやさ',name:'ぎりぎりセーフ',desc:'選択肢が2つ消えてから正解する',ok:function(c){return !!c.hadQuarter}},
+    {id:'s1',tier:'bronze',cat:'制覇',name:'はじめての制覇',desc:'どこか1つの地方を制覇する',ok:function(){return conquered(1).length+conquered(2).length>0}},
+    {id:'s7',tier:'gold',cat:'制覇',name:'初級ぜんぶ制覇',desc:'初級で、すべての地方を制覇する',ok:function(){return conquered(1).length>=regionsOf(1).length}},
+    {id:'s8',tier:'gold',cat:'制覇',name:'上級ぜんぶ制覇',desc:'上級で、すべての地方を制覇する',ok:function(){return conquered(2).length>=regionsOf(2).length}},
+    {id:'e1',tier:'bronze',cat:'装備',name:'はじめての装備',desc:'装備を1つ買う',ok:function(){return ownCount()>=1}},
+    {id:'e5',tier:'silver',cat:'装備',name:'ベテラン登山者',desc:'ぼうし・ふく・リュック・くつ・どうぐを全部つける',ok:function(){return SLOTS.every(function(s){return SV.eq[s[0]]})}},
+    {id:'eall',tier:'gold',cat:'装備',name:'装備コンプリート',desc:'装備をぜんぶ買う',ok:function(){return ownCount()>=ITEMS.length}},
+    {id:'all',tier:'plat',cat:'ぜんぶ',name:'実績コンプリート',desc:'ほかの実績をぜんぶ達成する',ok:function(){return ACH.every(function(a){return a.id==='all'||SV.ach[a.id]})}}
+  ];
+  function checkAch(ctx){
+    var nw=[];ACH.forEach(function(a){if(!SV.ach[a.id]&&a.ok(ctx||{})){SV.ach[a.id]=1;nw.push(a)}});
+    return nw;
+  }
+  function updateMenuInfo(){
+    $('#coinN').textContent=SV.coins;
+    $('#menuHiker').innerHTML=hiker(SV.eq);
+    $('#conqN').textContent=(conquered(1).length+conquered(2).length)+' / '+(regionsOf(1).length+regionsOf(2).length);
+    $('#dressN').textContent=ownCount()+' / '+ITEMS.length;
+    $('#achN').textContent=ACH.filter(function(a){return SV.ach[a.id]}).length+' / '+ACH.length;
+  }
+  function finishRewards(){
+    var ctx={level:LVN,perfect:S.miss.length===0,allFull:S.allFull,hadQuarter:S.hadQuarter};
+    SV.coins+=S.coins;var nw=checkAch(ctx);saveSave();
+    $('#rCoin').innerHTML=COIN+' <b>+'+S.coins+'</b>（ぜんぶで '+SV.coins+'）';
+    var ul=$('#rAchList');ul.innerHTML='';
+    nw.forEach(function(a){var li=document.createElement('li');li.innerHTML='<b>'+trophy(a.tier)+a.name+'</b>'+a.desc;ul.appendChild(li)});
+    $('#rAch').hidden=!nw.length;
+    if(nw.length)setTimeout(function(){Snd.play('check')},900);
+  }
+  function openAch(){
+    hideAll();$('#achv').hidden=false;$('#sub').textContent='実績';
+    var ul=$('#aList');ul.innerHTML='';var n=0;
+    ACH.forEach(function(a){var on=!!SV.ach[a.id];if(on)n++;var li=document.createElement('li');li.className=on?'on':'off';li.innerHTML=trophy(a.tier,!on)+'<div><b>'+a.name+'</b><small>'+TIERS[a.tier].n+'　'+a.cat+'　'+a.desc+'</small></div><span>'+(on?'達成':'まだ')+'</span>';ul.appendChild(li)});
+    var ts='';Object.keys(TIERS).forEach(function(k){var all=ACH.filter(function(a){return a.tier===k}),got=all.filter(function(a){return SV.ach[a.id]}).length;ts+='<span>'+trophy(k,false)+TIERS[k].n+' '+got+'/'+all.length+'</span>'});$('#tsum').innerHTML=ts;
+    $('#aSum').textContent=n+' / '+ACH.length;window.scrollTo(0,0);
+  }
+
+  /* ---------------- wiring ---------------- */
+  $('#quiz').addEventListener('pointerdown',function(e){if(adv&&Date.now()-advAt>350&&!e.target.closest('.tool'))next()});
+  $('#again').addEventListener('click',function(){start()});
+  $('#toMenu').addEventListener('click',menu);
+  $('#toConq').addEventListener('click',function(){CQL=LVN;openConq()});
+  $('#quit').addEventListener('click',menu);
+  $('#lv1').addEventListener('click',function(){start(1)});
+  $('#lv2').addEventListener('click',function(){start(2)});
+  $('#goConq').addEventListener('click',openConq);
+  $('#goDress').addEventListener('click',openDress);
+  $('#goAch').addEventListener('click',openAch);
+  $('#cBack').addEventListener('click',menu);$('#dBack').addEventListener('click',menu);$('#aBack').addEventListener('click',menu);
+  $('#cq1').addEventListener('click',function(){CQL=1;renderConq()});
+  $('#cq2').addEventListener('click',function(){CQL=2;renderConq()});
+  var clrT=null;
+  function clrReset(){clearTimeout(clrT);clrT=null;$('#clr').textContent='ハイスコアをクリア'}
+  $('#clr').addEventListener('click',function(){
+    if(!clrT){$('#clr').textContent='本当に消す？ もう一度タップ';clrT=setTimeout(clrReset,4000);return}
+    [1,2].forEach(function(n){try{localStorage.removeItem(LV[n].key)}catch(e){}});
+    clrReset();menu();$('#clr').textContent='クリアしました';clrT=setTimeout(clrReset,2000);
+  });
+  $('#bgmBtn').addEventListener('click',function(){Music.on=!Music.on;saveAudioPrefs();syncTools();Music.refresh()});
+  $('#sfxBtn').addEventListener('click',function(){Snd.on=!Snd.on;saveAudioPrefs();syncTools();if(Snd.on)Snd.play('ok')});
+  function unlock(){Snd.ensure();Music.refresh();document.removeEventListener('pointerdown',unlock);document.removeEventListener('keydown',unlock)}
+  document.addEventListener('pointerdown',unlock);document.addEventListener('keydown',unlock);
+  document.addEventListener('visibilitychange',function(){Music.refresh()});
+  document.addEventListener('keydown',function(e){
+    if(!S||$('#quiz').hidden)return;
+    var n=parseInt(e.key,10);
+    if(!S.locked&&n>=1&&n<=4){var b=document.querySelectorAll('.choice')[n-1];if(b)b.click()}
+    else if(adv&&(e.key==='Enter'||e.key===' ')){e.preventDefault();next()}
+  });
+  loadAudioPrefs();syncTools();buildMarks(map);buildLabels();loadSave();menu();
+})();
+</script>
+<script>window.BK_PREFIX="yama-drill:";window.BK_TAG="YAMA1-";
+(function(){
+  var P=window.BK_PREFIX,TAG=window.BK_TAG;
+  function enc(s){return btoa(unescape(encodeURIComponent(s)))}
+  function dec(s){return decodeURIComponent(escape(atob(s)))}
+  function make(){
+    var o={};
+    try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf(P)===0)o[k]=localStorage.getItem(k)}}catch(e){}
+    return TAG+enc(JSON.stringify(o));
+  }
+  function restore(code){
+    code=(code||'').replace(/\s+/g,'');
+    if(code.indexOf(TAG)!==0)throw new Error('tag');
+    var o=JSON.parse(dec(code.slice(TAG.length)));
+    if(!o||typeof o!=='object')throw new Error('bad');
+    Object.keys(o).forEach(function(k){if(k.indexOf(P)===0&&typeof o[k]==='string')localStorage.setItem(k,o[k])});
+  }
+  var css=document.createElement('style');
+  css.textContent='.bk{display:flex;flex-direction:column;gap:8px;padding:14px}.bk h2{margin:0;font-size:1rem}.bk p{margin:0;font-size:.8rem;color:var(--muted)}.bk textarea{width:100%;min-height:5.5em;font:12px ui-monospace,monospace;border:2px solid var(--line);border-radius:10px;padding:8px;background:var(--btn);color:var(--fg);word-break:break-all;resize:vertical}.bk .row{display:flex;gap:8px}.bk .row button{flex:1;min-height:44px;border:0;border-radius:10px;background:var(--river);color:var(--on-river);font:inherit;font-weight:900;cursor:pointer}.bk .msg{font-weight:700;font-size:.85rem;min-height:1.2em;color:var(--ok)}.bk .msg.ng{color:var(--ng)}.bkl{display:flex;justify-content:center;gap:8px;margin-top:4px}.bkl a{text-decoration:none;display:inline-flex;align-items:center}';
+  document.head.appendChild(css);
+  var sec=document.createElement('section');sec.id='bkup';sec.hidden=true;
+  sec.innerHTML='<div class="card bk"><h2>復元コード</h2><p>下のコードをコピーして、メモなどに残しておこう。記録が消えたら、コードをはりつけて「もどす」を押すと元にもどるよ。</p><textarea id="bkOut" readonly></textarea><div class="row"><button type="button" id="bkCopy">コピーする</button></div><p style="margin-top:6px">記録をもどす（いまの記録は上書きされます）</p><textarea id="bkIn" placeholder="ここに復元コードをはりつける"></textarea><div class="row"><button type="button" id="bkRes">もどす</button></div><div class="msg" id="bkMsg"></div></div><button class="tool" id="bkBack" type="button" style="align-self:center">メニューへ</button>';
+  var main=document.querySelector('main');main.appendChild(sec);
+  var clr=document.getElementById('clr'),links=document.createElement('div');links.className='bkl';
+  links.innerHTML='<button class="tool" id="bkOpen" type="button">復元コード</button><a class="tool" href="../">トップページ</a>';
+  clr.parentNode.insertBefore(links,clr.nextSibling);
+  var menu=document.getElementById('menu'),msg=document.getElementById('bkMsg');
+  function say(t,ng){msg.textContent=t;msg.className='msg'+(ng?' ng':'')}
+  document.getElementById('bkOpen').addEventListener('click',function(){
+    menu.hidden=true;sec.hidden=false;document.getElementById('bkOut').value=make();document.getElementById('bkIn').value='';say('');window.scrollTo(0,0);
+  });
+  document.getElementById('bkBack').addEventListener('click',function(){location.reload()});
+  document.getElementById('bkCopy').addEventListener('click',function(){
+    var t=document.getElementById('bkOut');t.select();
+    var done=function(){say('コピーしました')};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(done,function(){try{document.execCommand('copy');done()}catch(e){say('長押しでコピーしてね',true)}});
+    else{try{document.execCommand('copy');done()}catch(e){say('長押しでコピーしてね',true)}}
+  });
+  document.getElementById('bkRes').addEventListener('click',function(){
+    try{restore(document.getElementById('bkIn').value);say('もどしました。読みこみ直します…');setTimeout(function(){location.reload()},900)}
+    catch(e){say('このドリルの復元コードではないようです',true)}
+  });
+})();
+</script>
+</body></html>
